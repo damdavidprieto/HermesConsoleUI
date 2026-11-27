@@ -2,7 +2,7 @@
     # The tests check colors: NO_COLOR set on this computer would drop them (it is restored afterwards).
     $script:savedNoColorAll = $env:NO_COLOR
     $env:NO_COLOR = $null
-    $manifestPath = Join-Path $PSScriptRoot '..\..\HermesConsoleUI.psd1'
+    $manifestPath = Join-Path $PSScriptRoot '../../HermesConsoleUI.psd1'
     Get-Module HermesConsoleUI | Remove-Module -Force
     Import-Module $manifestPath -Force
 
@@ -35,7 +35,7 @@ AfterAll {
     Get-Module HermesConsoleUI | Remove-Module -Force
 }
 
-Describe 'Read-ConsoleSelection with the arrow keys' {
+Describe 'Read-ConsoleSelection with the arrow keys' -Tag 'CrossPlatform' {
     BeforeEach { Start-HostCapture }
 
     It 'returns the option chosen with Down and Enter' {
@@ -98,7 +98,7 @@ Describe 'Read-ConsoleSelection with the arrow keys' {
     }
 }
 
-Describe 'Read-ConsoleSelection without an interactive console' {
+Describe 'Read-ConsoleSelection without an interactive console' -Tag 'CrossPlatform' {
     BeforeEach {
         Start-HostCapture
         InModuleScope HermesConsoleUI { $script:HermesInteractiveOverride = $false }
@@ -121,7 +121,7 @@ Describe 'Read-ConsoleSelection without an interactive console' {
     }
 }
 
-Describe 'Write-ConsoleTable sizes columns automatically' {
+Describe 'Write-ConsoleTable sizes columns automatically' -Tag 'CrossPlatform' {
     BeforeEach { Start-HostCapture }
 
     It 'makes each column as wide as its longest value' {
@@ -152,7 +152,7 @@ Describe 'Write-ConsoleTable sizes columns automatically' {
     }
 }
 
-Describe 'Read-ConsoleInput validation' {
+Describe 'Read-ConsoleInput validation' -Tag 'CrossPlatform' {
     BeforeEach { Start-HostCapture }
 
     It 'asks again until -Validate accepts the answer' {
@@ -180,7 +180,7 @@ Describe 'Read-ConsoleInput validation' {
     }
 }
 
-Describe 'Write-ConsoleText color marks' {
+Describe 'Write-ConsoleText color marks' -Tag 'CrossPlatform' {
     BeforeEach { Start-HostCapture }
 
     It 'writes each marked part in its color' {
@@ -202,7 +202,7 @@ Describe 'Write-ConsoleText color marks' {
     }
 }
 
-Describe 'NO_COLOR' {
+Describe 'NO_COLOR' -Tag 'CrossPlatform' {
     BeforeEach { Start-HostCapture; $script:savedNoColor = $env:NO_COLOR }
     AfterEach { $env:NO_COLOR = $script:savedNoColor }
 
@@ -220,7 +220,7 @@ Describe 'NO_COLOR' {
     }
 }
 
-Describe 'Register-ConsoleOutputHandler' {
+Describe 'Register-ConsoleOutputHandler' -Tag 'CrossPlatform' {
     AfterEach { Unregister-ConsoleOutputHandler }
 
     It 'passes every write to the handler, with the text cleaned and the color' {
@@ -259,7 +259,7 @@ Describe 'Register-ConsoleOutputHandler' {
     }
 }
 
-Describe 'Typing to jump and confirmation defaults' {
+Describe 'Typing to jump and confirmation defaults' -Tag 'CrossPlatform' {
     BeforeEach { Start-HostCapture }
 
     It 'jumps to the option that starts with the typed digit or letter' {

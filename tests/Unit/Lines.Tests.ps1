@@ -5,7 +5,7 @@ BeforeAll {
     $script:savedNoColorAll = $env:NO_COLOR
     $env:NO_COLOR = $null
     Get-Module HermesConsoleUI | Remove-Module -Force
-    Import-Module (Join-Path $PSScriptRoot '..\..\HermesConsoleUI.psd1') -Force
+    Import-Module (Join-Path $PSScriptRoot '../../HermesConsoleUI.psd1') -Force
 
     # Collects what an output handler receives: complete lines, and the pieces with their colors.
     function Start-HandlerCapture {
@@ -37,13 +37,13 @@ AfterAll {
     $env:NO_COLOR = $script:savedNoColorAll
 }
 
-Describe 'Line components' {
+Describe 'Line components' -Tag 'CrossPlatform' {
 BeforeEach {
     # 60 columns whether the console width is known (capped) or not (the default width).
     Set-ConsoleLayout -Reset -MaxWidth 60 -DefaultWidth 60 -Confirm:$false
 }
 
-Describe 'Set-ConsoleLayout and Get-ConsoleLayout' {
+Describe 'Set-ConsoleLayout and Get-ConsoleLayout' -Tag 'CrossPlatform' {
     It 'sets only the values given and goes back to the defaults with -Reset' {
         Set-ConsoleLayout -Margin 4 -Confirm:$false
         $layout = Get-ConsoleLayout
@@ -80,7 +80,7 @@ Describe 'Set-ConsoleLayout and Get-ConsoleLayout' {
     }
 }
 
-Describe 'Register-ConsoleStyle and Get-ConsoleStyle' {
+Describe 'Register-ConsoleStyle and Get-ConsoleStyle' -Tag 'CrossPlatform' {
     BeforeAll {
         Register-ConsoleStyle State -Map ([ordered]@{ Compliant = 'OK', 'Green'; NonCompliant = @{ Text = 'Pending'; Color = 'Error' }; Manual = 'By hand' }) -Default 'No data', 'DarkYellow' -Confirm:$false
         Register-ConsoleStyle Percent -Thresholds @{ 0 = 'Red'; 70 = 'Yellow'; 100 = 'Green' } -Format '{0} %' -Confirm:$false
@@ -127,7 +127,7 @@ Describe 'Register-ConsoleStyle and Get-ConsoleStyle' {
     }
 }
 
-Describe 'Write-ConsoleLine' {
+Describe 'Write-ConsoleLine' -Tag 'CrossPlatform' {
     BeforeAll {
         Register-ConsoleStyle State -Map ([ordered]@{ Compliant = 'OK', 'Green'; NonCompliant = 'Pending', 'Red' }) -Default 'No data', 'DarkYellow' -Confirm:$false
         Register-ConsoleStyle Percent -Thresholds @{ 0 = 'Red'; 70 = 'Yellow' } -Confirm:$false
@@ -238,7 +238,7 @@ Describe 'Write-ConsoleLine' {
     }
 }
 
-Describe 'Write-ConsoleKeyValue' {
+Describe 'Write-ConsoleKeyValue' -Tag 'CrossPlatform' {
     BeforeAll {
         Register-ConsoleStyle State -Map @{ NonCompliant = 'Pending', 'Red' } -Confirm:$false
         Register-ConsoleStyle Severity -Map @{ high = 'high', 'Red'; low = 'low', 'Gray' } -Confirm:$false
@@ -281,7 +281,7 @@ Describe 'Write-ConsoleKeyValue' {
     }
 }
 
-Describe 'Write-ConsoleGrid' {
+Describe 'Write-ConsoleGrid' -Tag 'CrossPlatform' {
     It 'puts as many items on a line as fit' {
         $lines = @(Write-ConsoleGrid -ColumnWidth 15 -Gap 3 -ReturnLines @('one', 'two', 'three', 'four'))
         # (60 - 2 + 3) / (15 + 3) = 3 items per line.
@@ -303,7 +303,7 @@ Describe 'Write-ConsoleGrid' {
     }
 }
 
-Describe 'Styles in tables and charts' {
+Describe 'Styles in tables and charts' -Tag 'CrossPlatform' {
     BeforeAll {
         Register-ConsoleStyle State -Map @{ Compliant = 'OK', 'Green'; NonCompliant = 'Pending', 'Red' } -Confirm:$false
         Register-ConsoleStyle Percent -Thresholds @{ 0 = 'Red'; 70 = 'Yellow' } -Format '{0} %' -Confirm:$false
@@ -327,7 +327,7 @@ Describe 'Styles in tables and charts' {
     }
 }
 
-Describe 'Titles, headers and rules' {
+Describe 'Titles, headers and rules' -Tag 'CrossPlatform' {
     AfterEach { Unregister-ConsoleOutputHandler -Confirm:$false }
 
     It 'writes a left-aligned title with a wrapped subtitle and a rule across the line' {
@@ -364,7 +364,7 @@ Describe 'Titles, headers and rules' {
     }
 }
 
-Describe 'Start-ConsoleCapture and Stop-ConsoleCapture' {
+Describe 'Start-ConsoleCapture and Stop-ConsoleCapture' -Tag 'CrossPlatform' {
     BeforeEach { $script:file = Join-Path $TestDrive ("capture-{0}.txt" -f [guid]::NewGuid().ToString('N')) }
     AfterEach {
         Stop-ConsoleCapture -Confirm:$false
@@ -468,7 +468,7 @@ Describe 'Start-ConsoleCapture and Stop-ConsoleCapture' {
     }
 }
 
-Describe 'Wait-ConsoleKey' {
+Describe 'Wait-ConsoleKey' -Tag 'CrossPlatform' {
     AfterEach { Unregister-ConsoleOutputHandler -Confirm:$false }
 
     It 'writes the message at the margin and waits for Enter, as one captured line' {
@@ -487,7 +487,7 @@ Describe 'Wait-ConsoleKey' {
     }
 }
 
-Describe 'Enable-ConsoleHostRedirect' {
+Describe 'Enable-ConsoleHostRedirect' -Tag 'CrossPlatform' {
     AfterEach {
         Unregister-ConsoleOutputHandler -Confirm:$false
         Get-Module HermesRedirectTest | Remove-Module -Force

@@ -17,17 +17,28 @@
 .PARAMETER SkipTests
     Do not run the Pester tests.
 
+.PARAMETER TestTag
+    Run only the tests with one of these tags, such as CrossPlatform (see tests/README.md).
+
+.PARAMETER TestResultPath
+    Also write the test results as NUnit XML to this path.
+
 .EXAMPLE
     ./build.ps1 -InstallDependencies
 
 .EXAMPLE
     ./build.ps1 -SkipTests
+
+.EXAMPLE
+    ./build.ps1 -TestTag CrossPlatform
 #>
 [CmdletBinding()]
 param(
     [switch]$InstallDependencies,
     [switch]$SkipAnalysis,
-    [switch]$SkipTests
+    [switch]$SkipTests,
+    [string[]]$TestTag,
+    [string]$TestResultPath
 )
 
 $ErrorActionPreference = 'Stop'
@@ -53,6 +64,8 @@ if ($InstallDependencies) {
 
 if (-not $SkipAnalysis) {
     Write-Host 'Running PSScriptAnalyzer...' -ForegroundColor Cyan
+    # CI pins the version (PSSCRIPTANALYZER_VERSION) so that the cached copy is the one that runs.
+    if ($env:PSSCRIPTANALYZER_VERSION) { Import-Module PSScriptAnalyzer -RequiredVersion $env:PSSCRIPTANALYZER_VERSION -Force }
     $settings = Join-Path $PSScriptRoot 'PSScriptAnalyzerSettings.psd1'
     $sources = $runtimeItems | ForEach-Object { Join-Path $PSScriptRoot $_ } |
         Get-ChildItem -Recurse -Include '*.ps1', '*.psm1', '*.psd1' -File
@@ -73,14 +86,11 @@ if (-not $SkipAnalysis) {
 
 if (-not $SkipTests) {
     Write-Host 'Running Pester tests...' -ForegroundColor Cyan
-    $config = New-PesterConfiguration
-    $config.Run.Path = $testsPath
-    $config.Run.PassThru = $true
-    $config.Output.Verbosity = 'Normal'
-    $result = Invoke-Pester -Configuration $config
-    if ($result.FailedCount -gt 0) {
-        throw "$($result.FailedCount) test(s) failed."
-    }
+    # The runner prints the time of each test file and throws when a test fails.
+    $runner = @{}
+    if ($TestTag) { $runner.Tag = $TestTag }
+    if ($TestResultPath) { $runner.ResultPath = $TestResultPath }
+    & (Join-Path $testsPath 'Invoke-TestSuite.ps1') @runner
 }
 
 Write-Host "Building $outputDir..." -ForegroundColor Cyan

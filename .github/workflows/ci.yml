@@ -1,9 +1,13 @@
 name: CI
 
 # Same workflow in HermesConsoleUI, ArgosCCF and ThemisRules; only the env block changes.
-#  - PowerShell 7 on Windows, Linux and macOS: analysis, tests and build (build.ps1).
-#  - Windows PowerShell 5.1: tests, then the package is installed with Install-Module from a
-#    local repository and must load automatically, the way users get it from the Gallery.
+#  - PowerShell 7 on Windows: analysis, the whole test suite and the package (build.ps1). The package is uploaded
+#    as an artifact that the other jobs use.
+#  - PowerShell 7 on Linux and macOS: analysis, the tests tagged CrossPlatform (the console simulation, text and
+#    prompts) and the build. The package from the Windows job is then imported and checked there.
+#  - Windows PowerShell 5.1: the whole test suite, then the package is installed with Install-Module from a local
+#    repository and must load automatically, the way users get it from the Gallery.
+# Pester and PSScriptAnalyzer are pinned below and cached per version. A new push cancels the run in progress.
 
 on:
   push:
@@ -15,11 +19,20 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   MODULE_NAME: HermesConsoleUI
   TESTS_PATH: ./tests
+  PESTER_VERSION: 5.9.1
+  PSSCRIPTANALYZER_VERSION: 1.25.0
   # A command from the module, run in a new 5.1 session to prove auto-loading works.
   SMOKE_TEST: "Write-ConsoleStatus -Message 'Auto-loaded' -Type Success; if ((Get-AvailableTheme) -notcontains 'Cyberpunk') { throw 'Themes did not load' }"
+  # Run on the package built on Windows: it loads with its 74 commands (72 functions and 2 aliases), and a simulated
+  # prompt answers the line it is given.
+  PACKAGE_CHECK: "Import-Module ./package/HermesConsoleUI/HermesConsoleUI.psd1; if ((Get-Command -Module HermesConsoleUI).Count -ne 74) { throw 'Unexpected number of commands' }; if ((Invoke-ConsoleSimulation -Answers 'ok' { Read-ConsoleInput -Prompt 'Check' }) -ne 'ok') { throw 'The simulated prompt did not answer' }"
 
 jobs:
   test:
@@ -34,26 +47,117 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Analyze, test and build
+      - name: Cache the modules (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Documents/PowerShell/Modules/Pester
+            ~/Documents/PowerShell/Modules/PSScriptAnalyzer
+          key: pwsh7-${{ runner.os }}-pester-${{ env.PESTER_VERSION }}-psa-${{ env.PSSCRIPTANALYZER_VERSION }}
+
+      - name: Cache the modules (Linux and macOS)
+        if: runner.os != 'Windows'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.local/share/powershell/Modules/Pester
+            ~/.local/share/powershell/Modules/PSScriptAnalyzer
+          key: pwsh7-${{ runner.os }}-pester-${{ env.PESTER_VERSION }}-psa-${{ env.PSSCRIPTANALYZER_VERSION }}
+
+      - name: Install the pinned modules
         shell: pwsh
-        run: ./build.ps1 -InstallDependencies
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pinned = @{ Pester = $env:PESTER_VERSION; PSScriptAnalyzer = $env:PSSCRIPTANALYZER_VERSION }
+          foreach ($name in $pinned.Keys) {
+              if (Get-Module -ListAvailable -Name $name | Where-Object { $_.Version -eq $pinned[$name] }) { continue }
+              Install-Module -Name $name -RequiredVersion $pinned[$name] -Scope CurrentUser -Force -SkipPublisherCheck
+          }
+          Get-Module -ListAvailable -Name Pester, PSScriptAnalyzer | Format-Table Name, Version, ModuleBase
+
+      - name: Analyze, test and build (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./build.ps1 -TestResultPath test-results/pester-windows.xml
+
+      - name: Analyze, test and build (Linux and macOS)
+        if: runner.os != 'Windows'
+        shell: pwsh
+        run: ./build.ps1 -TestTag CrossPlatform
+
+      - name: Upload the package
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.MODULE_NAME }}-package
+          path: output/${{ env.MODULE_NAME }}
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload the test results
+        if: always() && runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: test-results/
+          if-no-files-found: warn
+          retention-days: 7
+
+  package-check:
+    name: Package on ${{ matrix.os }}
+    needs: test
+    runs-on: ${{ matrix.os }}
+    # A hung runner fails here instead of running for GitHub's 6-hour default.
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - name: Download the package built on Windows
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ env.MODULE_NAME }}-package
+          path: package/${{ env.MODULE_NAME }}
+
+      - name: Import the package and answer a simulated prompt
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & ([scriptblock]::Create($env:PACKAGE_CHECK))
+          Get-Module $env:MODULE_NAME | Format-Table Name, Version, ModuleBase
 
   windows-powershell:
     name: Windows PowerShell 5.1 and Install-Module
+    needs: test
     runs-on: windows-latest
     # A hung runner fails here instead of running for GitHub's 6-hour default.
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
 
-      - name: Build and pack into a local repository (PowerShell 7)
+      - name: Cache the modules (Windows PowerShell 5.1)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Documents/WindowsPowerShell/Modules/Pester
+            ~/Documents/WindowsPowerShell/Modules/PSScriptAnalyzer
+          key: pwsh51-${{ runner.os }}-pester-${{ env.PESTER_VERSION }}-psa-${{ env.PSSCRIPTANALYZER_VERSION }}
+
+      - name: Download the package built on Windows
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ env.MODULE_NAME }}-package
+          path: package/${{ env.MODULE_NAME }}
+
+      - name: Pack into a local repository (PowerShell 7)
         shell: pwsh
         run: |
-          ./build.ps1 -SkipAnalysis -SkipTests
           $repo = Join-Path $env:RUNNER_TEMP 'localrepo'
           New-Item -ItemType Directory -Path $repo -Force | Out-Null
           Register-PSResourceRepository -Name LocalRepo -Uri $repo -Trusted
-          Publish-PSResource -Path "./output/$env:MODULE_NAME" -Repository LocalRepo
+          Publish-PSResource -Path "./package/$env:MODULE_NAME" -Repository LocalRepo
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $entries = [IO.Compression.ZipFile]::OpenRead((Get-ChildItem $repo -Filter *.nupkg).FullName).Entries.FullName
           $entries
@@ -66,15 +170,12 @@ jobs:
           $PSVersionTable.PSVersion
           [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
           Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force -Scope CurrentUser | Out-Null
-          Install-Module Pester -MinimumVersion 5.0.0 -MaximumVersion 5.99.99 -Force -SkipPublisherCheck -Scope CurrentUser
-          Install-Module PSScriptAnalyzer -Force -SkipPublisherCheck -Scope CurrentUser
-          Import-Module Pester -MinimumVersion 5.0.0
-          $config = New-PesterConfiguration
-          $config.Run.Path = $env:TESTS_PATH
-          $config.Run.Exit = $true
-          $config.Output.Verbosity = 'Normal'
-          $config.Output.StackTraceVerbosity = 'Full'
-          Invoke-Pester -Configuration $config
+          foreach ($name in 'Pester', 'PSScriptAnalyzer') {
+              $version = if ($name -eq 'Pester') { $env:PESTER_VERSION } else { $env:PSSCRIPTANALYZER_VERSION }
+              if (Get-Module -ListAvailable -Name $name | Where-Object { $_.Version -eq $version }) { continue }
+              Install-Module -Name $name -RequiredVersion $version -Scope CurrentUser -Force -SkipPublisherCheck
+          }
+          & "$env:TESTS_PATH/Invoke-TestSuite.ps1"
 
       - name: Install with Install-Module (Windows PowerShell 5.1)
         shell: powershell

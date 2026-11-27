@@ -2,7 +2,7 @@
     # The tests check colors: NO_COLOR set on this computer would drop them (it is restored afterwards).
     $script:savedNoColorAll = $env:NO_COLOR
     $env:NO_COLOR = $null
-    $manifestPath = Join-Path $PSScriptRoot '..\..\HermesConsoleUI.psd1'
+    $manifestPath = Join-Path $PSScriptRoot '../../HermesConsoleUI.psd1'
     Get-Module HermesConsoleUI | Remove-Module -Force
     Import-Module $manifestPath -Force
 
@@ -22,7 +22,7 @@ AfterAll {
     Get-Module HermesConsoleUI | Remove-Module -Force
 }
 
-Describe 'Themes' {
+Describe 'Themes' -Tag 'CrossPlatform' {
     AfterEach {
         Set-ConsoleTheme -ThemeName Default
     }
@@ -77,7 +77,7 @@ Describe 'Themes' {
     }
 }
 
-Describe 'Localization' {
+Describe 'Localization' -Tag 'CrossPlatform' {
     AfterEach {
         Set-UILocale -Locale en-US
     }
@@ -123,7 +123,7 @@ Describe 'Localization' {
     }
 }
 
-Describe 'Text components' {
+Describe 'Text components' -Tag 'CrossPlatform' {
     BeforeEach { Start-HostCapture }
 
     It 'Write-ConsoleTitle keeps accented characters' {
@@ -159,7 +159,7 @@ Describe 'Text components' {
     }
 }
 
-Describe 'Visual components' {
+Describe 'Visual components' -Tag 'CrossPlatform' {
     BeforeEach { Start-HostCapture }
 
     It 'Show-ConsoleList numbers items and returns lines' {
@@ -210,7 +210,7 @@ Describe 'Visual components' {
     }
 }
 
-Describe 'Write-ConsoleTable' {
+Describe 'Write-ConsoleTable' -Tag 'CrossPlatform' {
     BeforeEach { Start-HostCapture }
 
     It 'creates columns from the properties when -Columns is omitted' {
@@ -238,7 +238,7 @@ Describe 'Write-ConsoleTable' {
     }
 }
 
-Describe 'Menus' {
+Describe 'Menus' -Tag 'CrossPlatform' {
     BeforeEach { Start-HostCapture }
 
     It 'Show-ConsoleMenu numbers only selectable options' {
@@ -274,7 +274,7 @@ Describe 'Menus' {
     }
 }
 
-Describe 'Layout' {
+Describe 'Layout' -Tag 'CrossPlatform' {
     BeforeEach { Start-HostCapture }
 
     It 'draws columns side by side' {
@@ -295,7 +295,7 @@ Describe 'Layout' {
     }
 }
 
-Describe 'Progress and prompts' {
+Describe 'Progress and prompts' -Tag 'CrossPlatform', 'Slow' {
     BeforeEach { Start-HostCapture }
 
     It 'Show-ConsoleProgress draws the filled part' {
@@ -372,7 +372,7 @@ Describe 'Progress and prompts' {
     }
 }
 
-Describe 'Parameters used by existing scripts' {
+Describe 'Parameters used by existing scripts' -Tag 'CrossPlatform' {
     # Cassiel, the main consumer of this module, calls these forms.
     BeforeEach { Start-HostCapture }
 

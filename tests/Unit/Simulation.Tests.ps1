@@ -5,7 +5,7 @@ BeforeAll {
     $script:savedNoColorAll = $env:NO_COLOR
     $env:NO_COLOR = $null
     Get-Module HermesConsoleUI | Remove-Module -Force
-    Import-Module (Join-Path $PSScriptRoot '..\..\HermesConsoleUI.psd1') -Force
+    Import-Module (Join-Path $PSScriptRoot '../../HermesConsoleUI.psd1') -Force
 
     # Collects what an output handler receives: complete lines, and the pieces with their colors.
     function Start-HandlerCapture {
@@ -31,7 +31,7 @@ AfterAll {
     $env:NO_COLOR = $script:savedNoColorAll
 }
 
-Describe 'Simulated keys and answers' {
+Describe 'Simulated keys and answers' -Tag 'CrossPlatform' {
     BeforeEach {
         # The menus draw on the screen: a quiet handler keeps the test output clean.
         Register-ConsoleOutputHandler -Quiet -Confirm:$false { param($Text) $null = $Text }
@@ -75,7 +75,7 @@ Describe 'Simulated keys and answers' {
     }
 }
 
-Describe 'Read-ConsoleInput and the colon after the prompt' {
+Describe 'Read-ConsoleInput and the colon after the prompt' -Tag 'CrossPlatform' {
     AfterEach {
         Disable-ConsoleSimulation -Confirm:$false
         Unregister-ConsoleOutputHandler -Confirm:$false
@@ -107,7 +107,7 @@ Describe 'Read-ConsoleInput and the colon after the prompt' {
     }
 }
 
-Describe 'Write-ConsoleLine and segments merged into one list' {
+Describe 'Write-ConsoleLine and segments merged into one list' -Tag 'CrossPlatform' {
     It 'refuses a color name written as text right after another text segment' {
         { Write-ConsoleLine -Segments @('Compliant', 'Red', 'Rule', 'Green') -ReturnLines } | Should -Throw '*merged into one list*'
     }
@@ -124,7 +124,7 @@ Describe 'Write-ConsoleLine and segments merged into one list' {
     }
 }
 
-Describe 'Write-ConsoleKeyValue and the label width' {
+Describe 'Write-ConsoleKeyValue and the label width' -Tag 'CrossPlatform' {
     BeforeEach { Set-ConsoleLayout -Reset -Confirm:$false }
 
     It 'keeps the label width asked for, while the line has room for it' {
@@ -144,7 +144,7 @@ Describe 'Write-ConsoleKeyValue and the label width' {
     }
 }
 
-Describe 'Format-ConsoleText with line breaks' {
+Describe 'Format-ConsoleText with line breaks' -Tag 'CrossPlatform' {
     It 'cuts each line on its own and keeps the line breaks' {
         Format-ConsoleText -Text ("a`nbb`n" + ('c' * 9)) -Width 5 -KeepLineBreaks | Should -BeExactly ("a`nbb`ncccc" + $script:ellipsis)
     }
@@ -158,7 +158,7 @@ Describe 'Format-ConsoleText with line breaks' {
     }
 }
 
-Describe 'Write-ConsoleText with a prefix' {
+Describe 'Write-ConsoleText with a prefix' -Tag 'CrossPlatform' {
     AfterEach { Unregister-ConsoleOutputHandler -Confirm:$false }
 
     It 'writes the prefix before the first line and aligns the wrapped lines under the text' {

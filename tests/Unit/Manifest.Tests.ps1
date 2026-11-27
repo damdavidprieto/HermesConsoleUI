@@ -1,5 +1,5 @@
 ﻿BeforeDiscovery {
-    $script:repoRoot = Resolve-Path (Join-Path $PSScriptRoot '..\..')
+    $script:repoRoot = Resolve-Path (Join-Path $PSScriptRoot '../..')
     # Every PowerShell source file that ships or runs, with non-ASCII content.
     $script:nonAsciiFiles = Get-ChildItem -Path $repoRoot -Recurse -Include '*.ps1', '*.psm1', '*.psd1' |
         Where-Object { $_.FullName -notmatch '[\\/](\.git|output)[\\/]' } |
@@ -8,7 +8,7 @@
 }
 
 BeforeAll {
-    $repoRoot = Resolve-Path (Join-Path $PSScriptRoot '..\..')
+    $repoRoot = Resolve-Path (Join-Path $PSScriptRoot '../..')
     $manifestPath = Join-Path $repoRoot 'HermesConsoleUI.psd1'
     $manifest = Import-PowerShellDataFile -Path $manifestPath
 
@@ -20,7 +20,7 @@ AfterAll {
     Get-Module HermesConsoleUI | Remove-Module -Force
 }
 
-Describe 'HermesConsoleUI manifest' {
+Describe 'HermesConsoleUI manifest' -Tag 'CrossPlatform' {
     It 'targets Windows PowerShell 5.1 or later' {
         [version]$manifest.PowerShellVersion | Should -BeGreaterOrEqual ([version]'5.1')
     }
@@ -50,7 +50,7 @@ Describe 'HermesConsoleUI manifest' {
     }
 }
 
-Describe 'Source file encoding' {
+Describe 'Source file encoding' -Tag 'CrossPlatform' {
     # Windows PowerShell 5.1 reads BOM-less files as ANSI, which breaks non-ASCII text.
     It '<Name> has a UTF-8 BOM' -ForEach $nonAsciiFiles {
         $bytes = [IO.File]::ReadAllBytes($Path)
