@@ -1149,8 +1149,6 @@ function Enable-ConsoleHostRedirect {
             $ForegroundColor,
             $BackgroundColor
         )
-        # Windows PowerShell 5.1 passes Write-Host 'a', 'b' as one array argument; PowerShell 7 as two.
-        if ($null -ne $Object -and $Object.Count -eq 1 -and $Object[0] -is [array]) { $PSBoundParameters['Object'] = [object[]]$Object[0] }
         Write-HermesHost @PSBoundParameters
     }
     # An unbound script block runs in the caller's session state; one written here would run in this module's.

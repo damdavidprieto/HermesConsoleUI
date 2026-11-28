@@ -1,7 +1,7 @@
 ﻿# HermesConsoleUI - console UI components for PowerShell.
 #
 # Loads the configuration and localization systems, then the components.
-# Requires Windows PowerShell 5.1 or PowerShell 7+.
+# Requires PowerShell 7.0 or later.
 #
 # License: MIT
 

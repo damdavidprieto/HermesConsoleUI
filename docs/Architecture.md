@@ -90,9 +90,9 @@ setting together with the code that reads it.
 
 ## Encoding
 
-Windows PowerShell 5.1 reads files without a byte order mark as ANSI. Source files that contain
+Windows editors read files without a byte order mark as ANSI. Source files that contain
 non-ASCII characters are saved as UTF-8 with BOM, and the JSON files are read with
-`-Encoding UTF8`. The QA tests check both.
+`-Encoding UTF8`. The tests check both.
 
 ## Package
 

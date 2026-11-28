@@ -95,7 +95,7 @@ function Initialize-UIConfig {
     # Load configuration
     if (Test-Path $ConfigPath) {
         try {
-            # -Encoding UTF8: Windows PowerShell 5.1 reads files without a BOM as ANSI otherwise.
+            # -Encoding UTF8: the file is read as UTF-8 whether or not it starts with a byte order mark.
             $configContent = Get-Content -LiteralPath $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
             # Convert PSCustomObject to hashtable for easier manipulation
             $loaded = ConvertTo-Hashtable -InputObject $configContent

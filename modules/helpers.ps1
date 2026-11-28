@@ -440,13 +440,8 @@ function Test-EmojiSupport {
     [OutputType([bool])]
     param()
 
-    try {
-        if ($PSVersionTable.PSVersion.Major -ge 6) { return $true }
-        return ([Console]::OutputEncoding.CodePage -eq 65001)
-    }
-    catch {
-        return $false
-    }
+    # PowerShell 7 writes UTF-8 to the console, so emoji can always be shown.
+    return $true
 }
 
 function Merge-LayoutColumn {

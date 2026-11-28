@@ -54,7 +54,6 @@ function Show-ConsoleMenu {
 
         Shows three numbered options and a separator, then reads the user's choice.
     #>
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseCompatibleCommands', '', Justification = 'Clear-Host is a built-in function in Windows PowerShell 5.1; the profile only lists cmdlets.')]
     [CmdletBinding()]
     [OutputType([int])]
     param(

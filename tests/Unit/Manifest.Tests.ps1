@@ -21,8 +21,8 @@ AfterAll {
 }
 
 Describe 'HermesConsoleUI manifest' -Tag 'CrossPlatform' {
-    It 'targets Windows PowerShell 5.1 or later' {
-        [version]$manifest.PowerShellVersion | Should -BeGreaterOrEqual ([version]'5.1')
+    It 'targets PowerShell 7.0' {
+        [version]$manifest.PowerShellVersion | Should -Be ([version]'7.0')
     }
 
     It 'lists each exported function once' {
@@ -51,7 +51,7 @@ Describe 'HermesConsoleUI manifest' -Tag 'CrossPlatform' {
 }
 
 Describe 'Source file encoding' -Tag 'CrossPlatform' {
-    # Windows PowerShell 5.1 reads BOM-less files as ANSI, which breaks non-ASCII text.
+    # Windows editors read BOM-less files as ANSI, which breaks non-ASCII text.
     It '<Name> has a UTF-8 BOM' -ForEach $nonAsciiFiles {
         $bytes = [IO.File]::ReadAllBytes($Path)
         ($bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) | Should -BeTrue

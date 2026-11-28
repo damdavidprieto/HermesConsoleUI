@@ -75,7 +75,7 @@ function Initialize-Localization {
         foreach ($file in $localeFiles) {
             $localeName = [System.IO.Path]::GetFileNameWithoutExtension($file.Name)
             try {
-                # -Encoding UTF8: Windows PowerShell 5.1 reads files without a BOM as ANSI otherwise.
+                # -Encoding UTF8: the file is read as UTF-8 whether or not it starts with a byte order mark.
                 $content = Get-Content -LiteralPath $file.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
                 $script:LocaleResources[$localeName] = $content
                 Write-Verbose "Loaded locale: $localeName"

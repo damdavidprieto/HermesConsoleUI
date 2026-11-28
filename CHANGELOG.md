@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+- Windows PowerShell 5.1 is no longer supported. The manifest requires PowerShell 7.0 and the Core edition, and the code
+  that handled 5.1 is gone. The behaviour on PowerShell 7 does not change.
+
+
 ## [2.10.0] - 2026-11-27
 
 ### Added

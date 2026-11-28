@@ -1,11 +1,12 @@
 # Tests
 
-Pester 5 tests. `build.ps1` runs all of them. CI runs them in three lanes:
+Pester 5 tests. `build.ps1` runs all of them. CI runs them in these lanes:
 
 - **Windows, PowerShell 7:** every test, then the package is built and uploaded for the other jobs.
 - **Linux and macOS, PowerShell 7:** the tests tagged `CrossPlatform`, then the package from the Windows job is
   imported there and a simulated prompt is answered.
-- **Windows PowerShell 5.1:** every test, then the package is installed with `Install-Module` from a local repository.
+- **Windows, install check:** the package built there is installed with `Install-Module` from a local repository, and
+  it must load automatically in a new session.
 
 | Folder | What it checks |
 |---|---|

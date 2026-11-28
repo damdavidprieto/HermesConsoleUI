@@ -988,7 +988,6 @@ function Clear-ConsoleScreen {
 
         Clears the screen before drawing a new page of a menu.
     #>
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseCompatibleCommands', '', Justification = 'Clear-Host is a built-in function in Windows PowerShell 5.1; the profile only lists cmdlets.')]
     [CmdletBinding()]
     param()
 

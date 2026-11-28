@@ -9,7 +9,7 @@
     When GitHub Actions provides a step summary, the same table is written there. Throws when a test fails.
 
     When PESTER_VERSION is set (the CI pins it) that Pester version is used; otherwise any 5.x Pester.
-    It runs on Windows PowerShell 5.1 and on PowerShell 7.
+    It runs on PowerShell 7.
 
 .PARAMETER Tag
     Run only the tests with at least one of these tags, such as CrossPlatform.

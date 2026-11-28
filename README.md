@@ -7,7 +7,7 @@
 Console UI components for PowerShell scripts: titles, status messages, tables, lists, trees,
 charts, panels, menus, prompts and side-by-side layouts, with color themes and localized prompts.
 
-- Windows PowerShell 5.1 and PowerShell 7+ (Windows, Linux, macOS). No dependencies.
+- PowerShell 7.0 or later (Windows, Linux, macOS). No dependencies.
 - Every component follows the active color theme; an explicit `-Color` always wins.
 - Prompts in English, Spanish and French (`Set-UILocale`).
 - Text from your data is written safely: terminal escape sequences are removed before display.
@@ -22,9 +22,7 @@ charts, panels, menus, prompts and side-by-side layouts, with color themes and l
 Install-Module -Name HermesConsoleUI -Scope CurrentUser
 ```
 
-The module loads automatically the first time you call one of its commands. On a fresh Windows
-PowerShell 5.1, update PowerShellGet first (`Install-Module PowerShellGet -Force -Scope CurrentUser`)
-and accept the NuGet provider prompt.
+The module loads automatically the first time you call one of its commands.
 
 ## Quick start
 
@@ -221,9 +219,9 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 The repository follows the layout of the [Sampler](https://github.com/gaelcolas/Sampler) module
 template: the package is built from the runtime files only, and the QA tests check that every
 command has complete help, that the code passes PSScriptAnalyzer with
-[`PSScriptAnalyzerSettings.psd1`](PSScriptAnalyzerSettings.psd1) (including Windows PowerShell 5.1
-compatibility) and that the changelog is up to date. CI runs on Windows PowerShell 5.1 and on
-PowerShell 7 on Windows, Linux and macOS, and installs the package with `Install-Module`.
+[`PSScriptAnalyzerSettings.psd1`](PSScriptAnalyzerSettings.psd1) (for PowerShell 7 on
+Windows, Linux and macOS) and that the changelog is up to date. CI runs the tests on PowerShell 7
+on Windows, Linux and macOS, and installs the package with `Install-Module` on Windows.
 Pushing a `v*` tag publishes the version to the PowerShell Gallery.
 
 See [CONTRIBUTING](.github/CONTRIBUTING.md), [Architecture](docs/Architecture.md) and the
