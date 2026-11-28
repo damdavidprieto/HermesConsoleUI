@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `-TimeoutSeconds` on `Read-ConsoleMenu` and `Read-ConsoleConfirmation`. In an interactive console they stop waiting
+  after that many seconds: the menu returns `-Cancel` (or `$null`), as Escape does, and the confirmation returns its
+  default. Without the parameter they wait as before.
+
 ### Removed
 - Windows PowerShell 5.1 is no longer supported. The manifest requires PowerShell 7.0 and the Core edition, and the code
   that handled 5.1 is gone. The behaviour on PowerShell 7 does not change.

@@ -270,7 +270,8 @@ function Read-ConsoleWordChoice {
     param(
         [Parameter(Mandatory = $true)][string[]]$Choices,
         [string]$Prompt,
-        [string]$DefaultValue
+        [string]$DefaultValue,
+        [double]$TimeoutSeconds = 0
     )
 
     $default = $null
@@ -284,7 +285,8 @@ function Read-ConsoleWordChoice {
 
     while ($true) {
         Write-HermesHost $shown -NoNewline -ForegroundColor (Resolve-UIColor -Role Primary)
-        $raw = Read-HermesHost
+        $raw = Read-HermesLine -TimeoutSeconds $TimeoutSeconds
+        if ($null -eq $raw -and $TimeoutSeconds -gt 0) { return $null }
         if ($null -eq $raw -and (Test-HermesInputRedirected)) {
             Write-HermesHost ''
             if ($default) { return $default }
@@ -702,6 +704,10 @@ function Read-ConsoleConfirmation {
     .PARAMETER Default
         Answer used when the user just presses Enter.
 
+    .PARAMETER TimeoutSeconds
+        Give up waiting after this many seconds in an interactive console; the default answer is returned then
+        (false without a default). 0 (the default) waits for ever.
+
     .EXAMPLE
         if (Read-ConsoleConfirmation -Message "Delete the temporary files?") { Remove-Item $env:TEMP\myapp -Recurse }
 
@@ -714,7 +720,10 @@ function Read-ConsoleConfirmation {
         [Alias('Prompt')]
         [string]$Message,
 
-        [bool]$Default
+        [bool]$Default,
+
+        [ValidateRange(0, 86400)]
+        [double]$TimeoutSeconds = 0
     )
 
     $hint = Get-UIText -Key 'Confirmation.Prompt' -Default '(Y/N)'
@@ -725,7 +734,7 @@ function Read-ConsoleConfirmation {
         $hint = if ($Default) { "($($matches[1].ToUpperInvariant())/$($matches[2].ToLowerInvariant()))" } else { "($($matches[1].ToLowerInvariant())/$($matches[2].ToUpperInvariant()))" }
     }
 
-    $raw = "$(Read-HermesHost -Prompt "$Message $hint")".Trim()
+    $raw = "$(Read-HermesLine -Prompt "$Message $hint" -TimeoutSeconds $TimeoutSeconds)".Trim()
     $response = $raw.ToLowerInvariant()
     $result = if ($response.Length -eq 0) { $hasDefault -and $Default } else { $yes -contains $response.Substring(0, 1) }
     # A capture keeps the question with its answer: what was typed, or the default letter for Enter.
@@ -935,7 +944,8 @@ function Read-ConsoleSelectionKey {
         [int]$Default = 0,
         [int]$PageSize = 10,
         [switch]$Filter,
-        [string[]]$ItemColors
+        [string[]]$ItemColors,
+        [double]$TimeoutSeconds = 0
     )
 
     $view = Get-ConsoleSelectionView -Labels $Labels -Default $Default -PageSize $PageSize -Multiple:$Multiple -Filter:$Filter -ItemColors $ItemColors
@@ -943,7 +953,10 @@ function Read-ConsoleSelectionKey {
     try {
         Write-ConsoleSelectionView -View $view
         while ($true) {
-            $step = Invoke-ConsoleSelectionKey -View $view -Key (Read-HermesKey)
+            $key = Read-HermesKey -TimeoutSeconds $TimeoutSeconds
+            # The time ran out: the same as Escape.
+            if ($null -eq $key) { return $null }
+            $step = Invoke-ConsoleSelectionKey -View $view -Key $key
             if ($step.Done) {
                 # A cancelled list returns $null; the comma keeps a list of indexes from being unrolled.
                 if ($null -eq $step.Result) { return $null }
@@ -1215,6 +1228,10 @@ function Read-ConsoleMenu {
     .PARAMETER Filter
         In the interactive list, typing filters the options instead of jumping to them.
 
+    .PARAMETER TimeoutSeconds
+        Give up waiting after this many seconds in an interactive console. The menu then returns -Cancel (or $null),
+        as Escape does. 0 (the default) waits for ever.
+
     .EXAMPLE
         $action = Read-ConsoleMenu -Title 'Tasks' -Recommended 'a' -Default 'q' -Cancel 'q' -Items ([ordered]@{
             a = 'Audit', 'Check every rule'
@@ -1244,7 +1261,10 @@ function Read-ConsoleMenu {
         [ValidateRange(3, 100)]
         [int]$PageSize = 20,
 
-        [switch]$Filter
+        [switch]$Filter,
+
+        [ValidateRange(0, 86400)]
+        [double]$TimeoutSeconds = 0
     )
 
     if ($Items.Count -eq 0) { throw [System.ArgumentException]::new('-Items has no options.', 'Items') }
@@ -1262,7 +1282,7 @@ function Read-ConsoleMenu {
     if ($Title) { Write-HermesHost ('  ' + $Title) -ForegroundColor (Resolve-UIColor -Role Primary) }
 
     if (Test-InteractiveConsole) {
-        $picked = Read-ConsoleMenuPick -Entries $entries -Keys $keys -DefaultKey $defaultKey -Heads $heads -HeadWidth $headWidth -Marker $marker -Recommended $Recommended -PageSize $PageSize -Filter:$Filter
+        $picked = Read-ConsoleMenuPick -Entries $entries -Keys $keys -DefaultKey $defaultKey -Heads $heads -HeadWidth $headWidth -Marker $marker -Recommended $Recommended -PageSize $PageSize -Filter:$Filter -TimeoutSeconds $TimeoutSeconds
         if ($null -eq $picked) {
             Send-HermesAnswer ('  > ' + (Get-UIText -Key 'Selection.Cancelled' -Default '(cancelled)'))
             if ($PSBoundParameters.ContainsKey('Cancel')) { return $Cancel }
@@ -1274,6 +1294,14 @@ function Read-ConsoleMenu {
     }
 
     Write-ConsoleMenuList -Entries $entries -KeyWidth $keyWidth -HeadWidth $headWidth -Marker $marker -Recommended $Recommended
+    if ($TimeoutSeconds -gt 0) {
+        # With a time limit the answer is read here, so that running out of time cancels the menu, as Escape does.
+        $answer = Read-ConsoleWordChoice -Choices $keys -DefaultValue $defaultKey -Prompt $Prompt -TimeoutSeconds $TimeoutSeconds
+        if ($null -ne $answer) { return $answer }
+        Send-HermesAnswer ('  > ' + (Get-UIText -Key 'Selection.Cancelled' -Default '(cancelled)'))
+        if ($PSBoundParameters.ContainsKey('Cancel')) { return $Cancel }
+        return $null
+    }
     $choice = @{ Choices = $keys; DefaultValue = $defaultKey }
     if ($Prompt) { $choice.Prompt = $Prompt }
     return (Read-ConsoleChoice @choice)
@@ -1316,7 +1344,8 @@ function Read-ConsoleMenuPick {
         [string]$Marker,
         [string]$Recommended,
         [int]$PageSize,
-        [switch]$Filter
+        [switch]$Filter,
+        [double]$TimeoutSeconds = 0
     )
 
     $primary = Resolve-UIColor -Role Primary
@@ -1328,7 +1357,7 @@ function Read-ConsoleMenuPick {
         })
     $itemColors = @(foreach ($entry in $Entries) { if ($entry.Key -eq $Recommended) { $primary } elseif ($entry.Color) { $entry.Color } else { '' } })
     $script:HermesOutput.Paused = $true
-    try { $result = Read-ConsoleSelectionKey -Labels $lines -Default ([array]::IndexOf($Keys, $DefaultKey)) -PageSize ([Math]::Min($PageSize, $Entries.Count)) -Filter:$Filter -ItemColors $itemColors }
+    try { $result = Read-ConsoleSelectionKey -Labels $lines -Default ([array]::IndexOf($Keys, $DefaultKey)) -PageSize ([Math]::Min($PageSize, $Entries.Count)) -Filter:$Filter -ItemColors $itemColors -TimeoutSeconds $TimeoutSeconds }
     finally { $script:HermesOutput.Paused = $false }
     if ($null -eq $result) { return $null }
     return [int]$result[0]

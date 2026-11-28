@@ -149,7 +149,9 @@ $action = Read-ConsoleMenu -Title 'Tasks' -Recommended a -Default q -Cancel q -I
 
 `Read-ConsoleMenu` shows keyed options with a note column and a recommended one, and returns the key:
 with the arrow keys in a console, by typing the key elsewhere. `Read-ConsoleChoice -Choices` reads a word
-or letter, such as `s` or `n`, with a default for Enter.
+or letter, such as `s` or `n`, with a default for Enter. `-TimeoutSeconds` gives up waiting after that many seconds in
+an interactive console: the menu returns `-Cancel` (or `$null`) and `Read-ConsoleConfirmation` returns its default, so a
+window that nobody is watching does not wait for ever.
 
 `Write-ConsoleStatusLine` shows one line of progress that is rewritten in place, in the same process, and
 `Clear-ConsoleStatusLine` removes it; anything else the module writes removes it first.

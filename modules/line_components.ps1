@@ -939,15 +939,64 @@ function Read-HermesHost {
 function Read-HermesKey {
     <#
     .SYNOPSIS
-        The next key: simulated while Enable-ConsoleSimulation is on (Escape when they run out), otherwise
-        from $script:HermesReadKey (the console).
+        The next key: simulated while Enable-ConsoleSimulation is on, otherwise from the console.
+    .DESCRIPTION
+        With -TimeoutSeconds it waits at most that long and returns $null when the time runs out. When the simulated
+        keys run out, Escape is returned, or $null with -TimeoutSeconds.
     #>
+    [CmdletBinding()]
+    [OutputType([System.ConsoleKeyInfo])]
+    param([double]$TimeoutSeconds = 0)
+
     if ($script:HermesSimulation) {
         $queue = $script:HermesSimulation.Keys
         if ($queue.Count) { return $queue.Dequeue() }
+        if ($TimeoutSeconds -gt 0) { return $null }
         return [System.ConsoleKeyInfo]::new([char]27, [System.ConsoleKey]::Escape, $false, $false, $false)
     }
+    if ($TimeoutSeconds -gt 0) {
+        $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+        while (-not [Console]::KeyAvailable) {
+            if ([DateTime]::UtcNow -ge $deadline) { return $null }
+            Start-Sleep -Milliseconds 50
+        }
+    }
     return (& $script:HermesReadKey)
+}
+
+function Read-HermesLine {
+    <#
+    .SYNOPSIS
+        Reads one line from the user, with an optional time limit.
+    .DESCRIPTION
+        Without -TimeoutSeconds, or without an interactive console, it is Read-Host (or the next simulated answer).
+        In an interactive console the line is typed here, and $null comes back when the time runs out before Enter.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([string]$Prompt, [double]$TimeoutSeconds = 0)
+
+    if ($TimeoutSeconds -le 0 -or $script:HermesSimulation -or -not (Test-InteractiveConsole)) {
+        if ($Prompt) { return (Read-HermesHost -Prompt $Prompt) }
+        return (Read-HermesHost)
+    }
+    if ($Prompt) { Write-HermesHost $Prompt -NoNewline }
+    $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    $typed = [System.Text.StringBuilder]::new()
+    while ($true) {
+        $remaining = ($deadline - [DateTime]::UtcNow).TotalSeconds
+        $key = if ($remaining -gt 0) { Read-HermesKey -TimeoutSeconds $remaining } else { $null }
+        if ($null -eq $key) { Write-HermesHost ''; return $null }
+        if ($key.Key -eq [System.ConsoleKey]::Enter) { Write-HermesHost ''; return $typed.ToString() }
+        if ($key.Key -eq [System.ConsoleKey]::Backspace) {
+            if ($typed.Length) { $typed.Length = $typed.Length - 1 }
+            continue
+        }
+        if (-not [char]::IsControl($key.KeyChar)) {
+            $null = $typed.Append($key.KeyChar)
+            Write-HermesHost ([string]$key.KeyChar) -NoNewline
+        }
+    }
 }
 
 function ConvertTo-HermesKey {

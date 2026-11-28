@@ -180,3 +180,47 @@ Describe 'Write-ConsoleText with a prefix' -Tag 'CrossPlatform' {
         $script:captured | Should -Be @('    one two three', '    four')
     }
 }
+
+Describe 'Time limits' -Tag 'CrossPlatform' {
+    AfterEach {
+        Disable-ConsoleSimulation -Confirm:$false
+    }
+
+    It 'a confirmation with no answer in time returns its default' {
+        Invoke-ConsoleSimulation { Read-ConsoleConfirmation -Message 'Go on?' -Default $true -TimeoutSeconds 5 } | Should -BeTrue
+        Invoke-ConsoleSimulation { Read-ConsoleConfirmation -Message 'Delete?' -TimeoutSeconds 5 } | Should -BeFalse
+    }
+
+    It 'a confirmation answered in time returns the answer' {
+        Invoke-ConsoleSimulation -Answers 'n' { Read-ConsoleConfirmation -Message 'Go on?' -Default $true -TimeoutSeconds 5 } | Should -BeFalse
+    }
+
+    It 'a menu with no key in time is cancelled, as Escape cancels it' {
+        $items = [ordered]@{ a = 'Audit'; r = 'Repair' }
+        Invoke-ConsoleSimulation { Read-ConsoleMenu -Items $items -Default a -Cancel 'q' -TimeoutSeconds 5 } | Should -Be 'q'
+    }
+
+    It 'a menu with a key in time answers as before' {
+        $items = [ordered]@{ a = 'Audit'; r = 'Repair' }
+        Invoke-ConsoleSimulation -KeyPresses 'DownArrow', 'Enter' { Read-ConsoleMenu -Items $items -Default a -TimeoutSeconds 5 } | Should -Be 'r'
+    }
+
+    It 'a menu without a keyboard is cancelled when no answer comes in time, and answers when one does' {
+        $items = [ordered]@{ '1' = 'Ver'; '2' = 'Aplicar' }
+        Invoke-ConsoleSimulation -NonInteractive { Read-ConsoleMenu -Items $items -Default '1' -Cancel '0' -TimeoutSeconds 5 } | Should -Be '0'
+        Invoke-ConsoleSimulation -NonInteractive -Answers '2' { Read-ConsoleMenu -Items $items -Default '1' -Cancel '0' -TimeoutSeconds 5 } | Should -Be '2'
+    }
+
+    It 'without a time limit the menu keeps its behaviour: Escape cancels' {
+        $items = [ordered]@{ a = 'Audit'; r = 'Repair' }
+        Invoke-ConsoleSimulation -KeyPresses 'Escape' { Read-ConsoleMenu -Items $items -Default a -Cancel 'q' } | Should -Be 'q'
+    }
+
+    It 'the key reader gives $null with a time limit and Escape without one, when the simulated keys run out' {
+        Enable-ConsoleSimulation -Confirm:$false
+        $withLimit = & (Get-Module HermesConsoleUI) { Read-HermesKey -TimeoutSeconds 2 }
+        $withoutLimit = & (Get-Module HermesConsoleUI) { Read-HermesKey }
+        $withLimit | Should -BeNullOrEmpty
+        $withoutLimit.Key | Should -Be 'Escape'
+    }
+}
