@@ -512,3 +512,62 @@ Describe 'Enable-ConsoleHostRedirect' -Tag 'CrossPlatform' {
     }
 }
 }
+
+Describe 'Plain text mode' -Tag 'CrossPlatform' {
+    BeforeEach {
+        $script:savedPlain = $env:HERMESCONSOLEUI_PLAIN
+        $env:HERMESCONSOLEUI_PLAIN = $null
+        InModuleScope HermesConsoleUI { $script:HermesTrueColorOverride = $true }
+        Set-ConsoleTextMode -Mode Colored -Confirm:$false
+    }
+
+    AfterEach {
+        Set-ConsoleTextMode -Mode Colored -Confirm:$false
+        InModuleScope HermesConsoleUI { $script:HermesTrueColorOverride = $null }
+        $env:HERMESCONSOLEUI_PLAIN = $script:savedPlain
+        Unregister-ConsoleOutputHandler -Confirm:$false
+    }
+
+    It 'writes no colors and no escape sequences on the screen' {
+        Set-ConsoleTextMode -Mode Plain -Confirm:$false
+        $script:screen = [System.Collections.Generic.List[object]]::new()
+        Mock -ModuleName HermesConsoleUI Write-Host { $script:screen.Add([pscustomobject]@{ Text = ($Object -join ' '); Color = "$ForegroundColor" }) }
+        Write-ConsoleLine @{ Text = 'ok'; Color = 'Green' }, @{ Text = 'hex'; Color = '#FF8800' } -Indent 0
+        ($script:screen.Text -join '') | Should -BeExactly 'ok hex'
+        ($script:screen.Text -join '').Contains([string][char]27) | Should -BeFalse
+        @($script:screen | Where-Object Color).Count | Should -Be 0
+    }
+
+    It 'keeps the colors that the output handler receives' {
+        Set-ConsoleTextMode -Mode Plain -Confirm:$false
+        $script:pieces = [System.Collections.Generic.List[object]]::new()
+        Register-ConsoleOutputHandler -Quiet -Confirm:$false { param($Text, $NoNewline, $Color) $script:pieces.Add([pscustomobject]@{ Text = $Text; Color = $Color }) }
+        Write-ConsoleText '{Green}ok{/}'
+        ($script:pieces | Where-Object Text -EQ 'ok').Color | Should -Be 'Green'
+    }
+
+    It 'draws no status line: nothing is rewritten in place' {
+        Set-ConsoleTextMode -Mode Plain -Confirm:$false
+        $script:screen = [System.Collections.Generic.List[object]]::new()
+        Mock -ModuleName HermesConsoleUI Write-Host { $script:screen.Add("$Object") }
+        Write-ConsoleStatusLine -Text 'Checking' -Percent 40
+        @($script:screen | Where-Object { $_ -match "`r" }).Count | Should -Be 0
+    }
+
+    It 'the environment variable turns plain text on for the whole process' {
+        $env:HERMESCONSOLEUI_PLAIN = '1'
+        (& (Get-Module HermesConsoleUI) { Test-HermesPlainText }) | Should -BeTrue
+        $env:HERMESCONSOLEUI_PLAIN = $null
+        (& (Get-Module HermesConsoleUI) { Test-HermesPlainText }) | Should -BeFalse
+    }
+
+    It 'colors come back with -Mode Colored' {
+        Set-ConsoleTextMode -Mode Plain -Confirm:$false
+        Set-ConsoleTextMode -Mode Colored -Confirm:$false
+        $script:screen = [System.Collections.Generic.List[object]]::new()
+        Mock -ModuleName HermesConsoleUI Write-Host { $script:screen.Add([pscustomobject]@{ Text = ($Object -join ' '); Color = "$ForegroundColor" }) }
+        Write-ConsoleLine @{ Text = 'ok'; Color = 'Green' } -Indent 0
+        # With true color on (the BeforeEach), the colored line is written with its escape sequences again.
+        ($script:screen.Text -join '').Contains([string][char]27) | Should -BeTrue
+    }
+}

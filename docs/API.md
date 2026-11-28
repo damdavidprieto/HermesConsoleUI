@@ -115,6 +115,7 @@ can change or disappear in any version. They are listed at the end.
 | `Enable-ConsoleSimulation` | Makes the prompts read simulated keys and answers, for tests of scripts that use the module. |
 | `Disable-ConsoleSimulation` | Ends the simulation started with Enable-ConsoleSimulation: prompts read the real console again. |
 | `Invoke-ConsoleSimulation` | Runs a script block with simulated keys and answers, and ends the simulation afterwards. |
+| `Set-ConsoleTextMode` | Switches the screen output to plain text, or back to colors, for the rest of the session. |
 
 ## Aliases
 
@@ -144,6 +145,7 @@ can change or disappear in any version. They are listed at the end.
 | `Test-ClearScreenAllowed` | helpers.ps1 |
 | `Test-EmojiSupport` | helpers.ps1 |
 | `Test-HermesLiveOutput` | helpers.ps1 |
+| `Test-HermesPlainText` | helpers.ps1 |
 | `Test-HermesTrueColor` | helpers.ps1 |
 | `Test-InteractiveConsole` | helpers.ps1 |
 | `Test-NoColor` | helpers.ps1 |
@@ -173,6 +175,7 @@ can change or disappear in any version. They are listed at the end.
 | `Get-HermesStyle` | line_components.ps1 |
 | `Read-HermesHost` | line_components.ps1 |
 | `Read-HermesKey` | line_components.ps1 |
+| `Read-HermesLine` | line_components.ps1 |
 | `Resolve-HermesSegmentColor` | line_components.ps1 |
 | `Resolve-HermesStyleValue` | line_components.ps1 |
 | `Resolve-UILocaleName` | Localization.ps1 |

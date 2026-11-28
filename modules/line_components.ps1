@@ -882,6 +882,41 @@ function Start-ConsoleCapture {
     $script:HermesOutput.Capture = @{ Path = $full; Line = [System.Text.StringBuilder]::new(); Encoding = $encoding }
 }
 
+function Set-ConsoleTextMode {
+    <#
+    .SYNOPSIS
+        Switches the screen output to plain text, or back to colors, for the rest of the session.
+
+    .DESCRIPTION
+        In plain text the screen output has no colors and no escape sequences, and nothing is redrawn in place: a
+        status line, the spinner and the clearing of the screen write plain lines instead. Use it when the output
+        goes to a transcript or a log, where escape sequences would be recorded as text. The arrow-key menus keep
+        working. The colors that output handlers and captures receive are data, and they are kept.
+
+        The environment variable HERMESCONSOLEUI_PLAIN set to 1, true or yes turns plain text on for the whole
+        process, including the processes it starts, such as an elevated copy of a script.
+
+    .PARAMETER Mode
+        Plain (the default) or Colored.
+
+    .EXAMPLE
+        Set-ConsoleTextMode -Mode Plain
+        Start-Transcript -Path $log
+        Write-ConsoleText '{Green}Compliant{/} Firewall rule'
+        Stop-Transcript
+
+        The transcript holds the words, without escape sequences.
+    #>
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Low')]
+    param(
+        [ValidateSet('Plain', 'Colored')]
+        [string]$Mode = 'Plain'
+    )
+
+    if (-not $PSCmdlet.ShouldProcess('HermesConsoleUI output', "Set the text mode to $Mode")) { return }
+    $script:HermesOutput.Plain = ($Mode -eq 'Plain')
+}
+
 function Stop-ConsoleCapture {
     <#
     .SYNOPSIS

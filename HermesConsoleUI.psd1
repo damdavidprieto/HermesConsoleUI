@@ -94,6 +94,7 @@
         'Enable-ConsoleSimulation'
         'Disable-ConsoleSimulation'
         'Invoke-ConsoleSimulation'
+        'Set-ConsoleTextMode'
     )
     CmdletsToExport      = @()
     VariablesToExport    = @()

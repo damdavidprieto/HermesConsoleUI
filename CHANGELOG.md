@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   after that many seconds: the menu returns `-Cancel` (or `$null`), as Escape does, and the confirmation returns its
   default. Without the parameter they wait as before.
 
+- `Set-ConsoleTextMode -Mode Plain` (and the environment variable `HERMESCONSOLEUI_PLAIN=1`) writes the screen output
+  as plain text: no colors, no escape sequences, nothing redrawn in place. Output handlers and captures keep the colors
+  they receive.
+
 ### Removed
 - Windows PowerShell 5.1 is no longer supported. The manifest requires PowerShell 7.0 and the Core edition, and the code
   that handled 5.1 is gone. The behaviour on PowerShell 7 does not change.

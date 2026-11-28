@@ -58,5 +58,5 @@ Export-ModuleMember -Alias 'Get-AvailableThemes', 'Get-AvailableLocales' -Functi
     'Set-ConsoleLayout', 'Get-ConsoleLayout', 'Register-ConsoleStyle', 'Unregister-ConsoleStyle', 'Get-ConsoleStyle',
     'Write-ConsoleLine', 'Write-ConsoleKeyValue', 'Write-ConsoleGrid', 'Start-ConsoleCapture', 'Stop-ConsoleCapture',
     'Wait-ConsoleKey', 'Enable-ConsoleHostRedirect', 'Disable-ConsoleHostRedirect',
-    'Enable-ConsoleSimulation', 'Disable-ConsoleSimulation', 'Invoke-ConsoleSimulation'
+    'Enable-ConsoleSimulation', 'Disable-ConsoleSimulation', 'Invoke-ConsoleSimulation', 'Set-ConsoleTextMode'
 )

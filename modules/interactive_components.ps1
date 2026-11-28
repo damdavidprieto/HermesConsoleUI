@@ -461,7 +461,8 @@ function Invoke-ConsoleSpinner {
 
     Write-HermesHost "$Message " -NoNewline
     $spinner = '|', '/', '-', '\'
-    $animate = -not [Console]::IsOutputRedirected
+    # Plain text has no backspaces either: the spinner then only waits and writes Done.
+    $animate = (-not [Console]::IsOutputRedirected) -and -not (Test-HermesPlainText)
     $drawn = $false
     $job = Start-Job -ScriptBlock $Action
     try {

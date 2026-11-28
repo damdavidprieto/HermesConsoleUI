@@ -168,7 +168,9 @@ while debugging.
 nothing is shown on screen. The answers typed to the prompts are passed too (a password as asterisks), so a
 capture keeps each question with its answer. `Unregister-ConsoleOutputHandler` removes it.
 
-`Start-ConsoleCapture -Path` keeps the same copy in a UTF-8 file, one complete line at a time, for example
+`Set-ConsoleTextMode -Mode Plain` (or the environment variable `HERMESCONSOLEUI_PLAIN=1`, which child processes inherit)
+switches the screen to plain text: no colors and no escape sequences, and nothing redrawn in place. Use it when the output
+goes to a transcript or a log. `Start-ConsoleCapture -Path` keeps the same copy in a UTF-8 file, one complete line at a time, for example
 for a copy of the script that runs elevated in another window; `Stop-ConsoleCapture` ends it. While
 capturing nothing is rewritten in place: prompts list their options and read the typed answer, so the file
 shows both.
