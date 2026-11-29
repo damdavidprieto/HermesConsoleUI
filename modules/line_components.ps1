@@ -1,4 +1,4 @@
-﻿# HermesConsoleUI - line components (2.8.0).
+﻿# HermesConsoleUI - line components.
 #
 # Lines made of segments with their own color and width, named styles for values (states, levels,
 # percentages), application layout settings, key-value lists, grids, captures to a file, waiting for Enter

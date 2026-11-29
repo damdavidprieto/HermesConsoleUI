@@ -449,19 +449,6 @@ function Get-CenteredText {
     return "$padding$cleanText"
 }
 
-function Test-EmojiSupport {
-    <#
-    .SYNOPSIS
-        Tests whether the current console is likely to display emoji characters.
-    #>
-    [CmdletBinding()]
-    [OutputType([bool])]
-    param()
-
-    # PowerShell 7 writes UTF-8 to the console, so emoji can always be shown.
-    return $true
-}
-
 function Merge-LayoutColumn {
     <#
     .SYNOPSIS
@@ -518,22 +505,13 @@ function Get-ComponentIcon {
         [string]$ComponentType
     )
 
-    # Safe icons that render in every console font (Unicode BMP).
-    $safeIcons = @{
-        Metadata = [string][char]0x2699    # gear
-        Summary  = [string][char]0x25A3    # square
-        Success  = [string][char]0x221A    # check root
-        Warning  = [string][char]0x26A0    # warning sign
-        Error    = [string][char]0x2715    # multiplication x
-        Info     = '[i]'
-    }
-
-    if (-not (Test-EmojiSupport)) { return $safeIcons[$ComponentType] }
-
+    # PowerShell 7 writes UTF-8 to the console, so the emoji are always shown.
     switch ($ComponentType) {
         'Summary' { return [System.Char]::ConvertFromUtf32(0x1F4CA) }   # bar chart
         'Success' { return [string][char]0x2714 }                       # heavy check
         'Error'   { return [string][char]0x2716 }                       # heavy x
-        default   { return $safeIcons[$ComponentType] }
+        'Metadata' { return [string][char]0x2699 }                      # gear
+        'Warning' { return [string][char]0x26A0 }                       # warning sign
+        'Info'    { return '[i]' }
     }
 }

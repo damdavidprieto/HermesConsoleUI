@@ -407,8 +407,8 @@ function Read-ConsoleMultiChoice {
     Send-HermesAnswer ('    > ' + [string]$val)
     if (-not $val) { return @() }
 
-    # Only 1..Count is valid. "0" used to select the last option (index -1), and a very
-    # long number threw. Each option is returned once, in the order the user typed it.
+    # Only 1..Count is valid: 0 would select the last option (index -1), and a very long number must
+    # not throw. Each option is returned once, in the order the user typed it.
     $results = [System.Collections.Generic.List[object]]::new()
     $seen = @{}
     foreach ($idx in $val.Split(',')) {
