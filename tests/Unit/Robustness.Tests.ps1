@@ -36,7 +36,6 @@ Describe 'Configuration files' -Tag 'CrossPlatform' {
     It 'works with a file that only changes one setting' {
         Use-Config '{ "UILibrary": { "Components": { "Table": { "MaxColumnWidth": 12 } } } }'
         Get-UIColor -ColorType Success | Should -Be 'Green'
-        Get-UIIcon -IconType Warning | Should -Be '[!]'
         Get-UIConfig -Section 'UILibrary.Components.Table.MaxColumnWidth' | Should -Be 12
     }
 
@@ -63,7 +62,7 @@ Describe 'Configuration files' -Tag 'CrossPlatform' {
 
     It 'ships a file with only settings the module reads' {
         $config = Get-Content -LiteralPath (Join-Path $script:root 'config/ui_config.json') -Raw | ConvertFrom-Json
-        @($config.UILibrary.Components.PSObject.Properties.Name | Sort-Object) | Should -Be @('Status', 'Table')
+        @($config.UILibrary.Components.PSObject.Properties.Name | Sort-Object) | Should -Be @('Table')
     }
 }
 

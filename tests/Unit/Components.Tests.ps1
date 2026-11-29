@@ -32,11 +32,6 @@ Describe 'Themes' -Tag 'CrossPlatform' {
         Get-AvailableTheme | Should -Contain 'Monochrome'
     }
 
-    It 'keeps the old plural names as aliases' {
-        (Get-Command Get-AvailableThemes).ResolvedCommandName | Should -Be 'Get-AvailableTheme'
-        (Get-Command Get-AvailableLocales).ResolvedCommandName | Should -Be 'Get-AvailableLocale'
-    }
-
     It 'changes the default color of the components' {
         Start-HostCapture
         Write-ConsoleTitle -Title 'Default theme'
@@ -66,8 +61,9 @@ Describe 'Themes' -Tag 'CrossPlatform' {
     }
 
     It 'supports -WhatIf' {
+        $before = Get-UIColor -ColorType Primary
         Set-ConsoleTheme -ThemeName Classic -WhatIf
-        Get-ConsoleTheme | Should -Be 'Default'
+        Get-UIColor -ColorType Primary | Should -Be $before
     }
 
     It 'builds a custom theme from the colors given and the Default theme' {
@@ -83,8 +79,10 @@ Describe 'Localization' -Tag 'CrossPlatform' {
     }
 
     It 'loads en-US, es-ES and fr-FR' {
-        Get-AvailableLocale | Should -Contain 'es-ES'
-        Get-AvailableLocale | Should -Contain 'fr-FR'
+        foreach ($locale in 'en-US', 'es-ES', 'fr-FR') {
+            Set-UILocale -Locale $locale
+            Get-UILocale | Should -Be $locale
+        }
     }
 
     It 'reads accented text correctly (UTF-8 locale files)' {
@@ -258,20 +256,6 @@ Describe 'Menus' -Tag 'CrossPlatform' {
         }
     }
 
-    It 'Invoke-ConsoleMenu runs the selected action, skipping headers, then exits on 0' {
-        $script:answers = [System.Collections.Generic.Queue[string]]::new([string[]]@('2', '', '0'))
-        Mock -ModuleName HermesConsoleUI Read-Host { $script:answers.Dequeue() }
-        Mock -ModuleName HermesConsoleUI Clear-Host { }
-        $script:ran = @()
-
-        Invoke-ConsoleMenu -Title 'Menu' -MenuItems @(
-            @{ Label = '[Section]' }
-            @{ Label = 'First'; Action = { $script:ran += 'first' } }
-            @{ Label = 'Second'; Action = { $script:ran += 'second' } }
-        )
-
-        $script:ran | Should -Be @('second')
-    }
 }
 
 Describe 'Layout' -Tag 'CrossPlatform' {

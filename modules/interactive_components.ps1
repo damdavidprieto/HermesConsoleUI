@@ -15,7 +15,7 @@ function Show-ConsoleMenu {
         lines starting with "[" are section headers. An option can start with a color name
         in braces, such as "{Red}Delete everything", to be shown in that color.
         Use Read-ConsoleChoice to read the user's selection, or -ReturnIndex to show the menu
-        and read the selection in one call. Invoke-ConsoleMenu also runs the selected action.
+        and read the selection in one call.
         Set $env:HERMESCONSOLEUI_NOCLEAR to 1 to keep earlier output on screen in every menu.
 
     .PARAMETER Title
@@ -301,64 +301,6 @@ function Read-ConsoleWordChoice {
     }
 }
 
-function Invoke-ConsoleMenu {
-    <#
-    .SYNOPSIS
-        Shows a menu, runs the selected action and repeats until the user exits.
-
-    .DESCRIPTION
-        Each menu item is a hashtable with Label (the text shown) and, optionally, Action (a
-        script block to run when it is selected). After an action runs, the menu waits for
-        Enter and is shown again. Choosing 0 leaves the menu.
-        Actions run with your permissions; do not build them from untrusted input.
-
-    .PARAMETER Title
-        Title shown above the options.
-
-    .PARAMETER MenuItems
-        Items to show: hashtables with Label and Action.
-
-    .PARAMETER Footer
-        Optional text shown under the options.
-
-    .EXAMPLE
-        Invoke-ConsoleMenu -Title "Tools" -MenuItems @(
-            @{ Label = "Show date"; Action = { Get-Date } }
-            @{ Label = "Show disk space"; Action = { Get-PSDrive -PSProvider FileSystem | Format-Table } }
-        )
-
-        Shows the two options until the user chooses 0.
-    #>
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory = $true)]
-        [string]$Title,
-
-        [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
-        [object[]]$MenuItems,
-
-        [string]$Footer = ''
-    )
-
-    $pressEnter = Get-UIText -Key 'Menu.PressEnter' -Default 'Press Enter to continue...'
-    while ($true) {
-        $options = @($MenuItems | ForEach-Object { [string]$_.Label })
-        $count = Show-ConsoleMenu -Title $Title -Options $options -Footer $Footer
-        $choice = Read-ConsoleChoice -MaxChoice $count -AllowZero $true
-        if ($choice -eq 0) { break }
-
-        # Section headers and separators are not numbered, so map the choice to the Nth selectable item.
-        $selectable = @($MenuItems | Where-Object { [string]$_.Label -notmatch '^(---|\[)' })
-        $selectedItem = $selectable[$choice - 1]
-        if ($selectedItem.Action) { & $selectedItem.Action | Out-Host }
-
-        Write-HermesHost ''
-        Write-HermesHost ('  ' + $pressEnter) -ForegroundColor (Resolve-UIColor -Role Muted)
-        $null = Read-HermesHost
-    }
-}
-
 function Read-ConsoleMultiChoice {
     <#
     .SYNOPSIS
@@ -484,45 +426,6 @@ function Invoke-ConsoleSpinner {
     finally {
         Remove-Job $job -Force -ErrorAction SilentlyContinue
     }
-}
-
-function Write-ConsoleProgress {
-    <#
-    .SYNOPSIS
-        Updates the PowerShell progress bar.
-
-    .DESCRIPTION
-        A short wrapper around Write-Progress for scripts that use HermesConsoleUI for all
-        their output. The bar is drawn by the host, at the top of the console window.
-        Use Show-ConsoleProgress for an inline text bar instead.
-
-    .PARAMETER Activity
-        Description of the activity.
-
-    .PARAMETER Percent
-        Percentage complete, from 0 to 100.
-
-    .PARAMETER Completed
-        Remove the progress bar.
-
-    .EXAMPLE
-        1..10 | ForEach-Object { Write-ConsoleProgress -Activity "Copying" -Percent ($_ * 10); Start-Sleep -Milliseconds 200 }
-        Write-ConsoleProgress -Activity "Copying" -Completed
-
-        Shows a progress bar that fills up, then removes it.
-    #>
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory = $true)]
-        [string]$Activity,
-
-        [ValidateRange(0, 100)]
-        [int]$Percent = 0,
-
-        [switch]$Completed
-    )
-
-    Write-Progress -Activity $Activity -PercentComplete $Percent -Completed:$Completed
 }
 
 function Show-ConsoleProgress {
@@ -773,38 +676,6 @@ function Read-ConsolePassword {
     # A capture shows that something was typed, never what or how long.
     Send-HermesAnswer ("${Prompt}: " + $(if ($secure -and $secure.Length) { '********' } else { '' }))
     return $secure
-}
-
-function Show-ConsoleNotification {
-    <#
-    .SYNOPSIS
-        Displays a one-line notification such as "[Warning] Disk almost full".
-
-    .DESCRIPTION
-        Writes the message prefixed with its type in brackets, in the theme color for that
-        type. Use it for short messages that should stand out from normal output.
-
-    .PARAMETER Message
-        The notification text.
-
-    .PARAMETER Type
-        Info (the default), Success, Warning or Error.
-
-    .EXAMPLE
-        Show-ConsoleNotification -Message "New version available" -Type Info
-
-        Displays "[Info] New version available".
-    #>
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory = $true)]
-        [string]$Message,
-
-        [ValidateSet('Info', 'Success', 'Warning', 'Error')]
-        [string]$Type = 'Info'
-    )
-
-    Write-HermesHost "[$Type] $Message" -ForegroundColor (Resolve-UIColor -Role $Type)
 }
 
 function Read-ConsoleSelection {

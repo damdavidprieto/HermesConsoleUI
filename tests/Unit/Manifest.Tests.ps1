@@ -46,7 +46,7 @@ Describe 'HermesConsoleUI manifest' -Tag 'CrossPlatform' {
     }
 
     It 'loads the theme configuration instead of a stub' {
-        Get-AvailableThemes | Should -Contain 'Cyberpunk'
+        Get-AvailableTheme | Should -Contain 'Cyberpunk'
     }
 }
 

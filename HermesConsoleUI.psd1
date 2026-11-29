@@ -1,6 +1,6 @@
 ﻿@{
     RootModule           = 'HermesConsoleUI.psm1'
-    ModuleVersion        = '2.10.0'
+    ModuleVersion        = '3.0.0'
     CompatiblePSEditions = @('Core')
     GUID                 = 'a7f3e8d2-4c91-4b5a-9e7f-2d8c3a1b6e4f'
     Author               = 'David Prieto'
@@ -15,15 +15,12 @@
         'Initialize-UIConfig'
         'Get-UIConfig'
         'Get-UIColor'
-        'Get-UIIcon'
         'Set-ConsoleTheme'
-        'Get-ConsoleTheme'
         'Get-AvailableTheme'
         'Initialize-Localization'
         'Get-LocalizedString'
         'Set-UILocale'
         'Get-UILocale'
-        'Get-AvailableLocale'
 
         # Text components
         'Write-ConsoleTitle'
@@ -33,7 +30,6 @@
         'Write-ConsoleInfo'
         'Write-ConsoleStatus'
         'Write-ConsoleMetadata'
-        'Write-ConsoleSummary'
         'Write-ConsoleDiff'
         'Write-ConsoleSeparator'
         'Write-ConsoleBreadcrumb'
@@ -59,14 +55,11 @@
         'Read-ConsoleChoice'
         'Read-ConsoleMultiChoice'
         'Read-ConsoleSelection'
-        'Invoke-ConsoleMenu'
         'Invoke-ConsoleSpinner'
-        'Write-ConsoleProgress'
         'Show-ConsoleProgress'
         'Read-ConsoleInput'
         'Read-ConsoleConfirmation'
         'Read-ConsolePassword'
-        'Show-ConsoleNotification'
         'Read-ConsoleMenu'
         'Write-ConsoleStatusLine'
         'Clear-ConsoleStatusLine'
@@ -98,8 +91,7 @@
     )
     CmdletsToExport      = @()
     VariablesToExport    = @()
-    # Plural names from 2.1 and earlier, kept so existing scripts keep working.
-    AliasesToExport      = @('Get-AvailableThemes', 'Get-AvailableLocales')
+    AliasesToExport      = @()
 
     PrivateData          = @{
         PSData = @{

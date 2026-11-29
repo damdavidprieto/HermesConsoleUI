@@ -55,13 +55,13 @@ interactive menu. Each example runs as part of the tests.
 
 | Area | Commands |
 |---|---|
-| Text | `Write-ConsoleText`, `Format-ConsoleText`, `Measure-ConsoleText`, `Get-ConsoleWidth`, `Clear-ConsoleScreen`, `Register-ConsoleOutputHandler`, `Unregister-ConsoleOutputHandler`, `Write-ConsoleTitle`, `Write-ConsoleHeader`, `Write-ConsoleSubtitle`, `Write-ConsoleStatus`, `Write-ConsoleInfo`, `Write-ConsoleError`, `Write-ConsoleMetadata`, `Write-ConsoleSummary`, `Write-ConsoleDiff`, `Write-ConsoleSeparator`, `Write-ConsoleBreadcrumb` |
+| Text | `Write-ConsoleText`, `Format-ConsoleText`, `Measure-ConsoleText`, `Get-ConsoleWidth`, `Clear-ConsoleScreen`, `Register-ConsoleOutputHandler`, `Unregister-ConsoleOutputHandler`, `Write-ConsoleTitle`, `Write-ConsoleHeader`, `Write-ConsoleSubtitle`, `Write-ConsoleStatus`, `Write-ConsoleInfo`, `Write-ConsoleError`, `Write-ConsoleMetadata`, `Write-ConsoleDiff`, `Write-ConsoleSeparator`, `Write-ConsoleBreadcrumb` |
 | Data | `Write-ConsoleTable`, `Show-ConsoleList`, `Write-ConsoleTree`, `Write-ConsoleChart`, `Write-ConsoleSparkline`, `Write-ConsoleBox`, `Write-ConsolePanel` |
-| Interaction | `Read-ConsoleSelection`, `Read-ConsoleMenu`, `Show-ConsoleMenu`, `Read-ConsoleChoice`, `Invoke-ConsoleMenu`, `Read-ConsoleMultiChoice`, `Read-ConsoleInput`, `Read-ConsoleConfirmation`, `Read-ConsolePassword`, `Invoke-ConsoleSpinner`, `Write-ConsoleStatusLine`, `Clear-ConsoleStatusLine`, `Show-ConsoleProgress`, `Write-ConsoleProgress`, `Show-ConsoleNotification` |
+| Interaction | `Read-ConsoleSelection`, `Read-ConsoleMenu`, `Show-ConsoleMenu`, `Read-ConsoleChoice`, `Read-ConsoleMultiChoice`, `Read-ConsoleInput`, `Read-ConsoleConfirmation`, `Read-ConsolePassword`, `Invoke-ConsoleSpinner`, `Write-ConsoleStatusLine`, `Clear-ConsoleStatusLine`, `Show-ConsoleProgress` |
 | Lines | `Write-ConsoleLine`, `Write-ConsoleKeyValue`, `Write-ConsoleGrid`, `Register-ConsoleStyle`, `Get-ConsoleStyle`, `Unregister-ConsoleStyle`, `Set-ConsoleLayout`, `Get-ConsoleLayout`, `Start-ConsoleCapture`, `Stop-ConsoleCapture`, `Wait-ConsoleKey`, `Enable-ConsoleHostRedirect`, `Disable-ConsoleHostRedirect`, `Enable-ConsoleSimulation`, `Disable-ConsoleSimulation`, `Invoke-ConsoleSimulation` |
 | Layout | `New-ConsoleLayout`, `New-ConsoleRow`, `New-ConsoleColumn`, `Write-ConsoleLayout` |
-| Themes | `Set-ConsoleTheme`, `Get-ConsoleTheme`, `Get-AvailableTheme`, `Get-UIColor`, `Get-UIIcon`, `Get-UIConfig`, `Initialize-UIConfig` |
-| Localization | `Set-UILocale`, `Get-UILocale`, `Get-AvailableLocale`, `Get-LocalizedString`, `Initialize-Localization` |
+| Themes | `Set-ConsoleTheme`, `Get-AvailableTheme`, `Get-UIColor`, `Get-UIConfig`, `Initialize-UIConfig` |
+| Localization | `Set-UILocale`, `Get-UILocale`, `Get-LocalizedString`, `Initialize-Localization` |
 
 `Get-Command -Module HermesConsoleUI` lists them and `Get-Help <command> -Full` documents each one. [docs/API.md](docs/API.md) lists them by group, with what each one does.
 Commands that return lines (`Show-ConsoleList`, `Write-ConsoleTree`, `Write-ConsoleTable`, `Write-ConsoleChart`,
@@ -124,8 +124,8 @@ A configuration file only needs what it changes, and a theme that leaves out rol
 ## Localization
 
 ```powershell
-Get-AvailableLocale            # en-US, es-ES, fr-FR
-Set-UILocale -Locale es-ES     # menus and prompts in Spanish
+Set-UILocale -Locale es-ES     # menus and prompts in Spanish; en-US, es-ES and fr-FR are included
+Get-UILocale                   # the locale in use
 ```
 
 The locale strings are in [`config/locales/`](config/locales/). The locale starts as the system
@@ -209,7 +209,7 @@ console color elsewhere. `Write-ConsoleChart -Thresholds` colors a bar by its pe
 
 Components remove ANSI escape sequences and control characters from the text they write, so data
 such as file names or log lines cannot restyle the console, overwrite earlier lines or set the
-clipboard. Script blocks passed to `Invoke-ConsoleMenu`, `Write-ConsolePanel`, `New-ConsoleColumn`
+clipboard. Script blocks passed to `Write-ConsolePanel`, `New-ConsoleColumn`
 or `Invoke-ConsoleSpinner` run with your permissions: never build them from untrusted input.
 To report a vulnerability, see [SECURITY.md](SECURITY.md).
 

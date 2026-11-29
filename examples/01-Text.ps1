@@ -21,9 +21,6 @@ Write-ConsoleMetadata -Title 'Run' -Metadata ([ordered]@{
         Started   = (Get-Date).ToString('yyyy-MM-dd HH:mm')
     })
 
-Write-ConsoleSummary -Title 'Result' -Items @(
-    @{ Label = 'Checks'; Value = 4 }
-    @{ Label = 'Passed'; Value = 2; Color = 'Green' }
-    @{ Label = 'Failed'; Value = 1; Color = 'Red' }
-)
+Write-ConsoleSubtitle -Text 'Result'
+Write-ConsoleKeyValue ([ordered]@{ Checks = 4; Passed = @{ Value = 2; Color = 'Green' }; Failed = @{ Value = 1; Color = 'Red' } })
 Write-ConsoleSeparator

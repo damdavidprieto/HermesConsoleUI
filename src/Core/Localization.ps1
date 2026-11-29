@@ -233,24 +233,3 @@ function Get-UILocale {
 
     return $script:ActiveLocale
 }
-
-function Get-AvailableLocale {
-    <#
-    .SYNOPSIS
-        Gets list of available locales.
-
-    .DESCRIPTION
-        Returns the codes of the loaded locales, which can be passed to Set-UILocale.
-        The old name Get-AvailableLocales still works as an alias.
-
-    .EXAMPLE
-        Get-AvailableLocale
-
-        Returns @("en-US", "es-ES", "fr-FR")
-    #>
-    [CmdletBinding()]
-    [OutputType([string[]], [object[]])]
-    param()
-
-    return @($script:LocaleResources.Keys)
-}

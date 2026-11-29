@@ -367,66 +367,6 @@ function Write-ConsoleMetadata {
     Write-HermesHost ''
 }
 
-function Write-ConsoleSummary {
-    <#
-    .SYNOPSIS
-        Displays a summary section with labeled values.
-
-    .DESCRIPTION
-        Writes a title, a separator line, one "label: value" line per item and a closing
-        separator. Each item is a hashtable or object with Label and Value, and optionally
-        Color to highlight that line.
-
-    .PARAMETER Title
-        Title of the summary section.
-
-    .PARAMETER Items
-        Items to display. Each one needs Label and Value, and may have Color.
-
-    .EXAMPLE
-        $items = @(
-            @{ Label = "Total"; Value = 100 }
-            @{ Label = "Passed"; Value = 95; Color = "Green" }
-            @{ Label = "Failed"; Value = 5; Color = "Red" }
-        )
-        Write-ConsoleSummary -Title "Test Results" -Items $items
-
-        Displays the three values under "Test Results", with Passed and Failed colored.
-    #>
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
-        [string]$Title,
-
-        [Parameter(Mandatory = $true)]
-        [ValidateNotNull()]
-        [array]$Items
-    )
-
-    $primary = Resolve-UIColor -Role Primary
-    $muted = Resolve-UIColor -Role Muted
-    $highlight = Resolve-UIColor -Role Highlight
-    $icon = Get-ComponentIcon -ComponentType 'Summary'
-    $rule = '  ' + ([string][char]0x2501 * ($Title.Length + 12))
-    $bullet = [char]0x25B8
-
-    Write-HermesHost ''
-    Write-HermesHost "  $icon [RESULTS] $Title" -ForegroundColor $primary
-    Write-HermesHost $rule -ForegroundColor $muted
-    foreach ($item in $Items) {
-        if ($item.Color) {
-            Write-HermesHost ('    ' + $bullet + ' ' + $item.Label + ': ' + $item.Value) -ForegroundColor $item.Color
-        }
-        else {
-            Write-HermesHost ('    ' + $bullet + ' ' + $item.Label + ': ') -NoNewline -ForegroundColor $muted
-            Write-HermesHost ([string]$item.Value) -ForegroundColor $highlight
-        }
-    }
-    Write-HermesHost $rule -ForegroundColor $muted
-    Write-HermesHost ''
-}
-
 function Write-ConsoleDiff {
     <#
     .SYNOPSIS
