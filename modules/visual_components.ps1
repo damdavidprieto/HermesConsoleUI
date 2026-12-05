@@ -649,7 +649,15 @@ function Get-TableText {
     if ($Title) { $out.Add($Title) }
     $out.Add($Header.TrimEnd())
     $out.Add($Rule)
+    # The check of plain rows is made once per table: a function call per row costs more than the row.
+    $plain = @($Columns | Where-Object { -not $_.Plain }).Count -eq 0
     for ($r = 0; $r -lt $RowCount; $r++) {
+        if ($plain) {
+            $line = [System.Text.StringBuilder]::new()
+            foreach ($col in $Columns) { $null = $line.Append($col.Padded[$r]) }
+            $out.Add($line.ToString().TrimEnd())
+            continue
+        }
         $height = Get-TableRowHeight -Columns $Columns -Row $r
         for ($k = 0; $k -lt $height; $k++) {
             $pairs = @(Get-TableRowPiece -Columns $Columns -Row $r -Line $k)
@@ -657,6 +665,25 @@ function Get-TableText {
         }
     }
     return $out.ToArray()
+}
+
+function Test-TableRowPlain {
+    <#
+    .SYNOPSIS
+        True when every cell of a row is one line of text, cut and padded in advance (see Resolve-TableColumn).
+    .DESCRIPTION
+        With -CheckColors, also true only when no column and no cell of the row has a color of its own: such a row is
+        written in its row color, as one piece of text.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([object[]]$Columns, [int]$Row, [switch]$CheckColors)
+
+    foreach ($col in $Columns) {
+        if (-not $col.Plain) { return $false }
+        if ($CheckColors -and ($col.Color -or $col.CellColors[$Row])) { return $false }
+    }
+    return $true
 }
 
 function Get-TableRowHeight {
@@ -670,7 +697,7 @@ function Get-TableRowHeight {
 
     $height = 1
     foreach ($col in $Columns) {
-        if ($col.Cells[$Row].Count -gt $height) { $height = $col.Cells[$Row].Count }
+        if ($col.Cells -and $col.Cells[$Row].Count -gt $height) { $height = $col.Cells[$Row].Count }
     }
     return $height
 }
@@ -688,6 +715,14 @@ function Get-TableRowPiece {
 
     $pairs = [System.Collections.Generic.List[object]]::new()
     foreach ($col in $Columns) {
+        if ($col.Plain) {
+            if ($Line -eq 0) {
+                $color = if ($col.CellColors[$Row]) { $col.CellColors[$Row] } elseif ($col.Color) { $col.Color } else { $DefaultColor }
+                $pairs.Add([object[]]@($col.Padded[$Row], $color))
+            }
+            else { $pairs.Add([object[]]@((' ' * $col.Width), $null)) }
+            continue
+        }
         $cellLines = $col.Cells[$Row]
         # An assignment, not an if expression: an expression would unroll a line of one pair into its two texts.
         $content = [object[]]@()
@@ -771,11 +806,20 @@ function Write-TableBody {
     Write-HermesHost ('  ' + $Header) -ForegroundColor $headerColor
     Write-HermesHost ('  ' + $Rule) -ForegroundColor (Resolve-UIColor -Role Muted)
 
+    $plain = @($Columns | Where-Object { -not $_.Plain }).Count -eq 0
     for ($r = 0; $r -lt $Rows.Count; $r++) {
         $color = $rowColor
         if ($ColorMapProperty) {
             $key = [string]$Rows[$r].$ColorMapProperty
             if ($rowColors.ContainsKey($key)) { $color = $rowColors[$key] }
+        }
+        $colored = $false
+        if ($plain) { foreach ($col in $Columns) { if ($col.Color -or $col.CellColors[$r]) { $colored = $true; break } } }
+        if ($plain -and -not $colored) {
+            $line = [System.Text.StringBuilder]::new('  ')
+            foreach ($col in $Columns) { $null = $line.Append($col.Padded[$r]) }
+            Write-HermesHost $line.ToString() -ForegroundColor $color
+            continue
         }
         $height = Get-TableRowHeight -Columns $Columns -Row $r
         for ($k = 0; $k -lt $height; $k++) {
@@ -821,7 +865,7 @@ function Resolve-TableColumn {
     $maxWidth = 80
     $configured = Get-UIConfig -Section 'UILibrary.Components.Table.MaxColumnWidth' -WarningAction SilentlyContinue
     if ($configured -as [int]) { $maxWidth = [int]$configured }
-    $numeric = [type[]]@([byte], [sbyte], [int16], [uint16], [int], [uint32], [long], [uint64], [single], [double], [decimal])
+    $numeric = [System.Collections.Generic.HashSet[type]]::new([type[]]@([byte], [sbyte], [int16], [uint16], [int], [uint32], [long], [uint64], [single], [double], [decimal]))
 
     # Pass 1: what each column shows in each row (its text, its segments, or its number), and the width it needs.
     $specs = [System.Collections.Generic.List[object]]::new()
@@ -847,11 +891,13 @@ function Resolve-TableColumn {
         $longest = Measure-ConsoleText -Text ([string]$header)
         $allNumbers = $true
         $present = 0
+        $wide = $false
+        $padded = [string[]]::new($Rows.Count)
         for ($r = 0; $r -lt $Rows.Count; $r++) {
             $value = $null
             if ($property) { $value = $Rows[$r].$property }
             $values[$r] = $value
-            if ($null -ne $value) { $present++; if ($numeric -notcontains $value.GetType()) { $allNumbers = $false } }
+            if ($null -ne $value) { $present++; if (-not $numeric.Contains($value.GetType())) { $allNumbers = $false } }
             $key = [string]$value
             if ($cell) {
                 $segments[$r] = @(& $cell $Rows[$r])
@@ -874,7 +920,9 @@ function Resolve-TableColumn {
             if ($script:HermesControlRegex.IsMatch($text)) { $text = ConvertTo-ConsoleSafeText -Text $text }
             $text = $text.Replace("`n", ' ').Replace("`t", ' ')
             $texts[$r] = $text
-            $textWidth = Measure-ConsoleText -Text $text
+            # Measured only when it has wide characters: measuring every cell costs more than the rest of the table.
+            $textWidth = $text.Length
+            if ($script:HermesWideRegex.IsMatch($text)) { $wide = $true; $textWidth = Measure-ConsoleText -Text $text }
             if ($textWidth -gt $longest) { $longest = $textWidth }
         }
         if (($map -or ($style -and $style.Map.Count)) -or $bar -or $cell) { $allNumbers = $false }
@@ -891,6 +939,7 @@ function Resolve-TableColumn {
                 Color = (Resolve-HermesSegmentColor -Color ([string](Get-ColumnValue $col 'Color')))
                 Fill = $(if ($fill) { $fill } else { 'Cut' }); Bar = $bar; Max = $max; Cell = $cell; Style = $style
                 Texts = $texts; Segments = $segments; Values = $values; CellColors = $cellColors; Cells = $null
+                Plain = ((-not $cell) -and (-not $bar) -and ($fill -ne 'Wrap') -and (-not $wide)); Padded = $padded
             })
     }
 
@@ -914,11 +963,18 @@ function Resolve-TableColumn {
         $room = $spec.Width - 1
         $cells = [object[]]::new($Rows.Count)
         for ($r = 0; $r -lt $Rows.Count; $r++) {
+            if ($spec.Plain) {
+                # One line of text, cut and padded here, so that the render writes it without building pairs.
+                $text = $spec.Texts[$r]
+                if ($text.Length -gt $room) { $text = $text.Substring(0, [Math]::Max(0, $room - 1)) + [string][char]0x2026 }
+                $spec.Padded[$r] = if ($spec.Align -eq 'Right') { $text.PadLeft($room) + ' ' } else { $text.PadRight($spec.Width) }
+                continue
+            }
             $lines = [System.Collections.Generic.List[object]]::new()
             if ($spec.Cell) {
-                foreach ($line in (ConvertTo-HermesLine -Segments $spec.Segments[$r] -Width $room -Indent 0 -Separator '' -CutLast)) {
-                    $lines.Add((Limit-TableLine -Line $line -Width $room))
-                }
+                # Assigned, then indexed: the lines of the function are read as the module reads them elsewhere.
+                $cellLines = ConvertTo-HermesLine -Segments $spec.Segments[$r] -Width $room -Indent 0 -Separator '' -CutLast
+                for ($k = 0; $k -lt @($cellLines).Count; $k++) { $lines.Add((Limit-TableLine -Line $cellLines[$k] -Width $room)) }
             }
             elseif ($spec.Bar) {
                 $number = if ($null -eq $spec.Values[$r]) { $null } else { $spec.Values[$r] -as [double] }
@@ -932,7 +988,8 @@ function Resolve-TableColumn {
             elseif ($spec.Fill -eq 'Wrap') {
                 $source = [System.Collections.Generic.List[object]]::new()
                 $source.Add([object[]]@($spec.Texts[$r], $spec.CellColors[$r]))
-                foreach ($wrapped in (Split-ConsoleTextLine -Segments $source -Width $room -Indent 0)) { $lines.Add([object[]]@($wrapped)) }
+                $wrappedLines = Split-ConsoleTextLine -Segments $source -Width $room -Indent 0
+                for ($k = 0; $k -lt @($wrappedLines).Count; $k++) { $lines.Add([object[]]@($wrappedLines[$k])) }
             }
             else {
                 $text = $spec.Texts[$r]
@@ -945,7 +1002,9 @@ function Resolve-TableColumn {
             }
             $cells[$r] = $lines.ToArray()
         }
-        $spec.Cells = $cells
+        # Not an if expression: it would unroll the rows of the cells into their lines.
+        $spec.Cells = $null
+        if (-not $spec.Plain) { $spec.Cells = $cells }
     }
     return $specs.ToArray()
 }
