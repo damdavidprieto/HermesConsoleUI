@@ -17,6 +17,8 @@ Pester 5 tests. `build.ps1` runs all of them. CI runs them in these lanes:
 | `Unit/Examples.Tests.ps1` | Runs the non-interactive scripts in `examples/`. Not tagged: runs only on Windows. |
 | `Unit/Hygiene.Tests.ps1` | Byte order marks of the script files, no mention of a consuming application in the module, and `docs/API.md` lists every exported command. |
 | `Unit/Simulation.Tests.ps1` | Simulated keys and answers, prompts that end in ':' or '?', segments merged into one list, the label width of key-value lists, cut text with line breaks and the prefix of `Write-ConsoleText`. |
+| `Unit/Styles.Tests.ps1` | Colors by meaning: the built-in styles `Ok`, `Info`, `Warning`, `Alert` and `Muted`, every color parameter accepting a style or a role, redefining a style, `New-ConsoleSegment` and the array trap. |
+| `Unit/Tables.Tests.ps1` | Table columns: `Fill` (wrap and cut), `Bar`, `Color`, `Cell` (rows made of segments), and the colors of rows, columns and cells. |
 | `Unit/Lines.Tests.ps1` | Lines of segments, named styles, layout settings, key-value lists, grids, styles in tables and charts, titles and rules, captures to a file, `Wait-ConsoleKey` and the `Write-Host` redirection. |
 | `Unit/TextAndPrompts.Tests.ps1` | Text width, cutting and wrapping, exact colors, answers in captures, keyed menus, filtering and status lines. |
 | `Unit/Robustness.Tests.ps1` | Partial configuration files, locales by language, input that runs out, trees, tables and layouts. |

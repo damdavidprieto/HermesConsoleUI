@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-05
+
+### Added
+- Styles of meaning. `Ok`, `Info`, `Warning`, `Alert` and `Muted` are registered from the start, each one a theme role, and
+  `Register-ConsoleStyle` redefines them. A color parameter now accepts a console color, a theme role, a registered style or
+  `#RRGGBB` in every component: `Write-ConsoleText -Color`, the menus, the tables, the segments, the boxes, the lists and the
+  charts. A threshold of a style can name another style.
+- `New-ConsoleSegment` returns a segment as a hashtable, for `Write-ConsoleLine`, `Write-ConsoleGrid` and
+  `Write-ConsoleKeyValue`. It needs no comma, so the array trap does not apply to it.
+- `Write-ConsoleTable` columns with `Fill` (`Cut` or `Wrap`), `Bar` (a percentage bar, with `Max`), `Color` (the color of the
+  column) and `Cell` (a script block that returns the segments of each cell, so a row can be made of segments).
+- `-Variables` on `Invoke-ConsoleWorkflow`: values copied into the context before the first step, which replace the keys of
+  `-Context` with the same name.
+- The `Skip` and `SkipReason` of a step may be script blocks, evaluated when the step's turn comes. A `Skip` script block that
+  throws fails its step.
+- `docs/Guide.md`: which question to ask, colors by meaning with a recipe that replaces colors by meanings, segments and the
+  array trap, tables, step-by-step tasks, and `Write-Host` through the module.
+
+### Changed
+- The colors of a registered style that is a theme role follow the active theme: the role is read when the style is used, not
+  when it is registered.
+- `Write-ConsoleTable` writes a row in one call when all its cells have one color, as before. A row with several colors is
+  written in pieces.
+- `Enable-ConsoleHostRedirect` documents its scope, and warns when it is called from the prompt, where it would change
+  `Write-Host` for the whole session.
+- The help of `Read-ConsoleMenu`, `Show-ConsoleMenu`, `Read-ConsoleChoice` and `Read-ConsoleSelection` names the others as
+  variants and says which one to use. Nothing is removed.
+- A line of segments whose array holds another array, as the comma form written on one line does, is refused with a message
+  that says how to write it, instead of being written with the wrong text.
+
+### Fixed
+- A color that is not a color fails where it is given, with the names it accepts, and not later in `Write-Host`.
+- The cancellation of a step shows the reason the step gives, as `Cancelled: <reason>`.
+
 ## [3.1.0] - 2026-12-05
 
 ### Added

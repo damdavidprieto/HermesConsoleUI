@@ -26,9 +26,9 @@ flowchart TD
 | `src/Core/Config.ps1` | Loads `config/ui_config.json`; theme commands (`Set-ConsoleTheme`, `Get-UIColor`, ...). |
 | `src/Core/Localization.ps1` | Loads `config/locales/*.json`; locale commands (`Set-UILocale`, `Get-LocalizedString`, ...). |
 | `modules/helpers.ps1` | Private helpers: safe output, theme and locale lookup, centering, icons, layout merge. |
-| `modules/text_components.ps1` | Titles, headers, status, error and info lines, metadata, summary, diff, separator, breadcrumb. |
+| `modules/text_components.ps1` | Titles, headers, status, error and info lines, metadata, diff, separator, breadcrumb, and `Write-ConsoleText`. |
 | `modules/visual_components.ps1` | Lists, trees, charts, sparklines, panels, boxes and tables. |
-| `modules/interactive_components.ps1` | Menus, choices, prompts, spinner, progress and notifications. |
+| `modules/interactive_components.ps1` | Menus and selections, prompts, the spinner, progress, status lines and `Invoke-ConsoleWorkflow`. |
 | `modules/layout_components.ps1` | Side-by-side layouts. |
 | `modules/line_components.ps1` | Lines of segments, named styles, layout settings, key-value lists, grids, captures to a file, `Wait-ConsoleKey` and the `Write-Host` redirection. |
 
@@ -36,8 +36,10 @@ flowchart TD
 
 Every component follows the same three steps:
 
-1. **Colors.** Each color parameter goes through `Resolve-UIColor`: an explicit `-Color` is used as
-   given, otherwise the color for that role (Primary, Success, Muted, ...) comes from the active theme.
+1. **Colors.** Each color parameter goes through `Resolve-UIColor`. An explicit `-Color` is resolved by
+   `Resolve-HermesSegmentColor` (`Find-HermesColor`): a console color, a registered style (its color), a theme role
+   or `#RRGGBB`; anything else is an error here. Without a `-Color`, the color for that role (Primary, Success,
+   Muted, ...) comes from the active theme.
 2. **Texts.** Prompts and fixed messages come from `Get-UIText`, which reads the active locale and
    falls back to English.
 3. **Output.** Text is written with `Write-HermesHost`, which removes ANSI escape sequences and

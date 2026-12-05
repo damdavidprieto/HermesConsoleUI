@@ -837,7 +837,8 @@ function Write-ConsoleKeyValue {
         -Items is an ordered dictionary (label to value) or a list whose items are arrays (label, value, color)
         or hashtables with Label, Value and, optionally, Color, LabelColor and Style (the style colors and
         words the value). A list can repeat labels, such as a severity before each finding.
-        A value in a dictionary can also be an array (value, color) or a hashtable with Value, Color and Style.
+        A value in a dictionary can also be an array (value, color) or a hashtable with Value, Color and Style; the
+        recommended form is a segment made with New-ConsoleSegment, such as New-ConsoleSegment -Value $state -Style State.
 
     .PARAMETER Items
         The labels and values.
@@ -960,8 +961,9 @@ function Write-ConsoleGrid {
     .DESCRIPTION
         For short summaries that read better side by side, such as the result of each area: each item takes
         -ColumnWidth columns and the items flow from left to right, on as many lines as needed. With a narrow
-        console there is one item per line. An item is a string, one segment (a hashtable, see
-        Write-ConsoleLine) or an array of segments; its last segment is cut with "…" so the item fits.
+        console there is one item per line. An item is a string, one segment or an array of segments; its last segment
+        is cut with "…" so the item fits. Write the segments with New-ConsoleSegment, the recommended way (see
+        Write-ConsoleLine): an array of them needs no comma, and a hashtable is never merged by PowerShell.
 
     .PARAMETER Items
         The items.

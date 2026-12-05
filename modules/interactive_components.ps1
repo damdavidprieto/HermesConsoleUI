@@ -16,6 +16,9 @@ function Show-ConsoleMenu {
         in braces, such as "{Red}Delete everything", to be shown in that color.
         Use Read-ConsoleChoice to read the user's selection, or -ReturnIndex to show the menu
         and read the selection in one call.
+        A variant of the other questions: Read-ConsoleMenu is the same kind of menu with keys, notes, a recommended
+        option and arrow keys, and it returns the key; Read-ConsoleSelection is the arrow-key list that returns the
+        option itself, and several can be picked. The guide (docs/Guide.md) says which one to use for each case.
         Set $env:HERMESCONSOLEUI_NOCLEAR to 1 to keep earlier output on screen in every menu.
 
     .PARAMETER Title
@@ -156,6 +159,9 @@ function Read-ConsoleChoice {
         out (input redirected from a file or pipe that has ended) it returns -DefaultChoice, or
         0 when -AllowZero is true, and otherwise throws: it never waits forever for input that
         cannot arrive.
+        It is the answer alone. Show-ConsoleMenu -ReturnIndex draws a numbered menu and reads this answer in one call;
+        -Choices is the typed form of the keys of Read-ConsoleMenu. Read-ConsoleMenu and Read-ConsoleSelection are the
+        arrow-key versions, and the guide (docs/Guide.md) says which one to use for each case.
 
     .PARAMETER MaxChoice
         Highest valid choice, usually the value returned by Show-ConsoleMenu.
@@ -741,6 +747,9 @@ function Read-ConsoleSelection {
         Without an interactive console (output or input redirected, the ISE, a remote session or a
         CI log) the options are listed with numbers and read with Read-ConsoleChoice or
         Read-ConsoleMultiChoice instead, so scripts keep working there.
+        A variant of the other questions: Read-ConsoleMenu gives each option a key and a note, with a recommended
+        option, and returns the key; Show-ConsoleMenu draws a numbered menu with sections and separators, and reads
+        the number. Read-ConsoleChoice reads the typed answer alone. The guide (docs/Guide.md) says which one to use.
 
     .PARAMETER Options
         The options. Objects are shown with -DisplayProperty, or as text.
@@ -1118,6 +1127,11 @@ function Read-ConsoleMenu {
         (redirected input, a capture, a CI log) they are listed and the user types the key, as with
         Read-ConsoleChoice -Choices. -Recommended marks one option. Enter on an empty answer, or input that runs
         out, returns -Default. Escape returns -Cancel, or $null when -Cancel is not given.
+        A variant of the other questions: Read-ConsoleSelection returns the option itself, not a key, and marks several
+        options with -Multiple; Show-ConsoleMenu draws a numbered menu with sections and separators; Read-ConsoleChoice
+        reads the typed answer alone: without arrow keys this menu lists its keys and reads the typed one with
+        Read-ConsoleChoice (with -TimeoutSeconds, the same read with a time limit). The guide (docs/Guide.md) says
+        which one to use for each case.
 
     .PARAMETER Items
         Ordered dictionary from key to the item: a string (its text), an array (text, note, color) or a
