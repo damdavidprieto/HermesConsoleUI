@@ -186,4 +186,5 @@ can change or disappear in any version. They are listed at the end.
 | `Get-TableText` | visual_components.ps1 |
 | `Limit-TableLine` | visual_components.ps1 |
 | `Resolve-TableColumn` | visual_components.ps1 |
+| `Test-TableRowPlain` | visual_components.ps1 |
 | `Write-TableBody` | visual_components.ps1 |

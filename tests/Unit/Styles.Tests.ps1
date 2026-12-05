@@ -102,6 +102,13 @@ Describe 'Every color parameter accepts a style or a role' -Tag 'CrossPlatform' 
         Get-PieceColor 'Delete everything' | Should -Be (Get-UIColor -ColorType Error)
     }
 
+    It 'a read menu takes a style as the color of an option' {
+        Invoke-ConsoleSimulation -NonInteractive -Answers 'a' {
+            Read-ConsoleMenu -Title 'Menu' -Items ([ordered]@{ a = @{ Label = 'Audit'; Color = 'Alert' }; b = 'Keep' }) | Out-Null
+        }
+        Get-PieceColor 'Audit' | Should -Be (Get-UIColor -ColorType Error)
+    }
+
     It 'a table takes a style in a column color, in Colors and in the row color map' {
         $data = @([pscustomobject]@{ Name = 'svc-a'; State = 'Running' }, [pscustomobject]@{ Name = 'svc-b'; State = 'Stopped' })
         Write-ConsoleTable -Data $data -Columns @(
