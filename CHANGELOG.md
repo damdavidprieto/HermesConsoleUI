@@ -1,4 +1,4 @@
-# Changelog
+﻿# Changelog
 
 All notable changes to HermesConsoleUI are documented in this file.
 
@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [3.1.0] - 2026-12-05
+
+### Added
+- `Invoke-ConsoleWorkflow`: runs a list of steps one after another and explains each one on screen. It shows the title and
+  introduction, the numbered list, and for each step its number, its name, what it does and why, and whether it was done
+  or failed. A step can leave values for the next ones in a shared context, be skipped with a reason, or end the task
+  without an error by throwing `OperationCanceledException`. The result says what happened in each step. Messages in
+  en-US, es-ES and fr-FR.
+- `-MinLength`, `-Repeat` and `-MaxAttempts` on `Read-ConsolePassword`: a password of at least that many characters,
+  asked twice with both typings required to match. A short or different password is explained and asked again, and
+  `$null` is returned when it is left empty or fails every attempt. Without them the command works as before.
 
 ## [3.0.0] - 2026-11-29
 

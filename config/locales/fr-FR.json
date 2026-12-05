@@ -27,6 +27,21 @@
         "NoMatch": "(aucun résultat)",
         "Cancelled": "(annulé)"
     },
+    "Password": {
+        "TooShort": "Trop court : au moins {0} caractères.",
+        "Repeat": "Saisissez-le à nouveau",
+        "Mismatch": "Les deux saisies ne correspondent pas.",
+        "GaveUp": "Aucun mot de passe valide : rien n’a été modifié."
+    },
+    "Steps": {
+        "Plan": "Ce qui va se passer",
+        "Done": "Fait",
+        "Failed": "Échec",
+        "Skipped": "Ignoré",
+        "Cancelled": "Annulé : rien d’autre n’a été modifié",
+        "Summary": "{0} étapes sur {1} terminées",
+        "Invalid": "Chaque étape a besoin d’un Name et d’un Action (bloc de script)."
+    },
     "Choice": {
         "Invalid": "« {0} » n’est pas une option. Tapez l’une de celles-ci : {1}"
     }

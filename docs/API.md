@@ -1,4 +1,4 @@
-# HermesConsoleUI 3.0.0: public API
+﻿# HermesConsoleUI 3.1.0: public API
 
 Generated from `HermesConsoleUI.psd1` and the help of each command. Every name listed here is exported; the
 test `tests/Unit/Hygiene.Tests.ps1` checks that none is missing.
@@ -75,6 +75,7 @@ can change or disappear in any version. They are listed at the end.
 | `Read-ConsoleInput` | Prompts the user for a line of text and returns it. |
 | `Read-ConsoleConfirmation` | Asks a yes/no question and returns $true for yes. |
 | `Read-ConsolePassword` | Prompts for a password without showing it and returns it as a SecureString. |
+| `Invoke-ConsoleWorkflow` | Runs a list of steps one after another, explaining each one on screen. |
 | `Read-ConsoleMenu` | Shows a menu of keyed options, with notes and a recommended one, and returns the key chosen. |
 | `Write-ConsoleStatusLine` | Shows a line of progress that is rewritten in place, such as " 42 % Checking the firewall". |
 | `Clear-ConsoleStatusLine` | Removes the line shown by Write-ConsoleStatusLine. |

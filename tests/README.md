@@ -1,4 +1,4 @@
-# Tests
+﻿# Tests
 
 Pester 5 tests. `build.ps1` runs all of them. CI runs them in these lanes:
 
@@ -20,6 +20,7 @@ Pester 5 tests. `build.ps1` runs all of them. CI runs them in these lanes:
 | `Unit/Lines.Tests.ps1` | Lines of segments, named styles, layout settings, key-value lists, grids, styles in tables and charts, titles and rules, captures to a file, `Wait-ConsoleKey` and the `Write-Host` redirection. |
 | `Unit/TextAndPrompts.Tests.ps1` | Text width, cutting and wrapping, exact colors, answers in captures, keyed menus, filtering and status lines. |
 | `Unit/Robustness.Tests.ps1` | Partial configuration files, locales by language, input that runs out, trees, tables and layouts. |
+| `Unit/Workflow.Tests.ps1` | `Invoke-ConsoleWorkflow` (plan, explanations, failures, cancellation, skipped steps, locales) and `Read-ConsolePassword` with `-MinLength` and `-Repeat`. |
 
 ## Tags and time
 
