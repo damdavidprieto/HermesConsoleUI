@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.2.3] - 2026-12-05
+
+### Changed
+- Repository layout and CI follow the common module standard: `examples/` has three minimal examples, `.github/` has the error, improvement, security and pull request templates, a Code of Conduct, contributing guide and a monthly grouped Dependabot update. `build.ps1` accepts `-ExcludeTag` and `-SkipBuild`. The manifest sets `RequireLicenseAcceptance = $false`.
+- The test runner reports the start-up time of Pester and PSScriptAnalyzer on its own, lists the ten slowest tests and fails when one test takes more than ten seconds. Push events to `main` run the Windows tests only; documentation-only changes do not start the workflow.
+- The README has a download badge, a five-line example and a comparison table dated 2026-12-05.
+
 ## [3.2.2] - 2026-12-05
 
 ### Fixed
