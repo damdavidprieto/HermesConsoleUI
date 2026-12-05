@@ -576,6 +576,46 @@ Describe 'Enable-ConsoleHostRedirect with several modules' -Tag 'CrossPlatform' 
 }
 }
 
+Describe 'Enable-ConsoleHostRedirect accepts theme roles and styles' -Tag 'CrossPlatform' {
+    BeforeEach {
+        Start-HandlerCapture
+        $null = New-Module -Name HermesRedirectColors -ScriptBlock {
+            HermesConsoleUI\Enable-ConsoleHostRedirect -Confirm:$false
+            function Show-Role { Write-Host 'role text' -ForegroundColor Muted }
+            function Show-Style { Write-Host 'style text' -ForegroundColor Alert -BackgroundColor Ok }
+            function Show-Custom { Write-Host 'custom text' -ForegroundColor Redirected }
+            function Show-Unknown { Write-Host 'unknown text' -ForegroundColor Chartreuse }
+            Export-ModuleMember -Function Show-Role, Show-Style, Show-Custom, Show-Unknown
+        } | Import-Module -PassThru
+    }
+    AfterEach {
+        Unregister-ConsoleOutputHandler -Confirm:$false
+        Get-Module HermesRedirectColors | Remove-Module -Force
+        Unregister-ConsoleStyle -Name 'Redirected' -Confirm:$false
+    }
+
+    It 'a theme role is the color of the console, and the output handler gets the resolved color' {
+        Show-Role
+        $script:captured | Should -Be @('role text')
+        ($script:pieces | Where-Object Text -EQ 'role text').Color | Should -Be (Get-UIColor -ColorType Muted)
+    }
+
+    It 'a registered style works for -ForegroundColor and -BackgroundColor' {
+        { Show-Style } | Should -Not -Throw
+        ($script:pieces | Where-Object Text -EQ 'style text').Color | Should -Be (Get-UIColor -ColorType Error)
+    }
+
+    It 'a style registered by the application is resolved by its name' {
+        Register-ConsoleStyle -Name 'Redirected' -Default 'Magenta' -Confirm:$false
+        Show-Custom
+        ($script:pieces | Where-Object Text -EQ 'custom text').Color | Should -Be 'Magenta'
+    }
+
+    It 'a name that is no color, role or style still fails, and the message lists what is accepted' {
+        { Show-Unknown } | Should -Throw '*is not a console color, a theme role, a registered style or #RRGGBB*'
+    }
+}
+
 Describe 'Plain text mode' -Tag 'CrossPlatform' {
     BeforeEach {
         $script:savedPlain = $env:HERMESCONSOLEUI_PLAIN

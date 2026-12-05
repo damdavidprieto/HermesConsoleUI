@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.2.1] - 2026-12-05
+
+### Fixed
+- `Write-Host` redirected by `Enable-ConsoleHostRedirect` accepts a theme role, a registered style or a console color for `-ForegroundColor` and `-BackgroundColor`, as the colors of the components do. A name that is none of these still fails, with a message that lists the accepted names.
+
 ## [3.2.0] - 2026-12-05
 
 ### Added
