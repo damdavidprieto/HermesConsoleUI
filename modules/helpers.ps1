@@ -50,9 +50,10 @@ function Write-HermesHost {
         When the NO_COLOR environment variable is set to any value (https://no-color.org),
         colors are dropped and the text is written in the terminal's default color.
         A color can also be "#RRGGBB": in a terminal with virtual terminal sequences it is written in
-        that exact color, elsewhere in the nearest console color.
+        that exact color, elsewhere in the nearest console color. A color can also be the name of a theme role or
+        of a registered style: it is resolved to the console color first, and a name that is none of these fails.
         A handler registered with Register-ConsoleOutputHandler receives a copy of every write, with
-        the color as given. A status line (Write-ConsoleStatusLine) is cleared before anything else is
+        the color resolved: a console color or "#RRGGBB". A status line (Write-ConsoleStatusLine) is cleared before anything else is
         written, so it never mixes with normal output.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Console UI components write to the host by design.')]
@@ -76,7 +77,20 @@ function Write-HermesHost {
         }
         $PSBoundParameters['Object'] = $clean
     }
-    if ((-not [string]::IsNullOrEmpty($env:NO_COLOR)) -or (Test-HermesPlainText)) {
+    # A color may name a theme role or a registered style, as the colors of the components do (the redirected
+    # Write-Host takes them too): the console gets the console color it takes, and an output handler gets the same.
+    # A name that is none of these fails here, as Write-Host would. Colors are validated even when they are dropped.
+    foreach ($name in 'ForegroundColor', 'BackgroundColor') {
+        if (-not $PSBoundParameters.ContainsKey($name)) { continue }
+        $given = [string]$PSBoundParameters[$name]
+        if ([string]::IsNullOrWhiteSpace($given)) { $null = $PSBoundParameters.Remove($name); continue }
+        $known = $script:HermesConsoleColorName[$given]
+        if ($known) { $PSBoundParameters[$name] = $known }
+        elseif ($given -notmatch '^#[0-9A-Fa-f]{6}$') { $PSBoundParameters[$name] = Resolve-HermesSegmentColor -Color $given }
+    }
+    $noColor = -not [string]::IsNullOrEmpty($env:NO_COLOR)
+    $handlerColor = if ($noColor -or -not $PSBoundParameters.ContainsKey('ForegroundColor')) { '' } else { [string]$PSBoundParameters['ForegroundColor'] }
+    if ($noColor -or (Test-HermesPlainText)) {
         $null = $PSBoundParameters.Remove('ForegroundColor')
         $null = $PSBoundParameters.Remove('BackgroundColor')
     }
@@ -105,8 +119,7 @@ function Write-HermesHost {
     if (($script:HermesOutput.Handler -or $script:HermesOutput.Capture) -and -not $script:HermesOutput.Paused) {
         $separator = if ($PSBoundParameters.ContainsKey('Separator')) { [string]$Separator } else { ' ' }
         $text = if ($PSBoundParameters.ContainsKey('Object')) { @($clean) -join $separator } else { '' }
-        $color = if ($PSBoundParameters.ContainsKey('ForegroundColor') -or $ForegroundColor) { [string]$ForegroundColor } else { '' }
-        if (-not [string]::IsNullOrEmpty($env:NO_COLOR)) { $color = '' }
+        $color = $handlerColor
         Send-HermesOutput -Text $text -NoNewline ([bool]$NoNewline) -Color $color
     }
 }

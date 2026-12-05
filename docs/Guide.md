@@ -244,7 +244,7 @@ The result has `Success`, `Cancelled`, `Steps` (`Name`, `Status`, `Error`, `Outp
 ## Write-Host through the module
 
 `Enable-ConsoleHostRedirect` makes the `Write-Host` calls of the module, or of the script, that calls it, write through
-HermesConsoleUI. The output then has no control characters, honours `NO_COLOR` and `#RRGGBB`, and reaches output handlers
+HermesConsoleUI. The output then has no control characters, honours `NO_COLOR`, `#RRGGBB`, theme roles and registered styles, and reaches output handlers
 and captures. The code that already calls `Write-Host` needs no change.
 
 ```powershell
