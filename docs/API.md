@@ -1,4 +1,4 @@
-﻿# HermesConsoleUI 3.2.1: public API
+﻿# HermesConsoleUI 3.2.2: public API
 
 Generated from `HermesConsoleUI.psd1` and the help of each command. Every name listed here is exported; the
 test `tests/Unit/Hygiene.Tests.ps1` checks that none is missing.

@@ -616,6 +616,41 @@ Describe 'Enable-ConsoleHostRedirect accepts theme roles and styles' -Tag 'Cross
     }
 }
 
+Describe 'Enable-ConsoleHostRedirect called from a script (3.2.2)' -Tag 'CrossPlatform' {
+    # A script, not a module: the Write-Host it defines is in the script scope. The colored calls must not
+    # call that function again (it was an endless recursion in 3.2.1), so the check runs in a child process.
+    BeforeAll {
+        $manifest = (Resolve-Path (Join-Path $PSScriptRoot '../../HermesConsoleUI.psd1')).Path
+        $script = Join-Path $TestDrive 'redirect-from-script.ps1'
+        Set-Content -LiteralPath $script -Encoding utf8 -Value @"
+Import-Module '$manifest' -Force
+Enable-ConsoleHostRedirect -Confirm:`$false
+Write-Host 'plain from the script'
+Write-Host 'alert from the script' -ForegroundColor Alert
+Write-Host 'cyan from the script' -ForegroundColor Cyan
+Write-Host 'role from the script' -ForegroundColor Muted -BackgroundColor Ok
+Disable-ConsoleHostRedirect -Confirm:`$false
+Write-Host 'after the redirection'
+"@
+        $output = & (Get-Process -Id $PID).Path -NoProfile -File $script 2>&1 | Out-String
+        $script:childExit = $LASTEXITCODE
+        $script:childOutput = $output
+    }
+
+    It 'runs to the end without a call-depth error' {
+        $script:childExit | Should -Be 0
+        $script:childOutput | Should -Not -Match 'desbordamiento|call depth|InvalidOperation'
+    }
+
+    It 'writes the plain, colored and role lines, and the line after Disable-ConsoleHostRedirect' {
+        $script:childOutput | Should -Match 'plain from the script'
+        $script:childOutput | Should -Match 'alert from the script'
+        $script:childOutput | Should -Match 'cyan from the script'
+        $script:childOutput | Should -Match 'role from the script'
+        $script:childOutput | Should -Match 'after the redirection'
+    }
+}
+
 Describe 'Plain text mode' -Tag 'CrossPlatform' {
     BeforeEach {
         $script:savedPlain = $env:HERMESCONSOLEUI_PLAIN

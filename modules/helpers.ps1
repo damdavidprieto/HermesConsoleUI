@@ -113,7 +113,8 @@ function Write-HermesHost {
             $PSBoundParameters['Object'] = @("$esc[$($codes -join ';')m" + (@($PSBoundParameters['Object']) -join $joiner) + "$esc[0m")
             $null = $PSBoundParameters.Remove('Separator')
         }
-        Write-Host @PSBoundParameters
+        # The full name: a Write-Host defined by Enable-ConsoleHostRedirect in the caller's scope must not be called from here.
+        Microsoft.PowerShell.Utility\Write-Host @PSBoundParameters
     }
 
     if (($script:HermesOutput.Handler -or $script:HermesOutput.Capture) -and -not $script:HermesOutput.Paused) {
