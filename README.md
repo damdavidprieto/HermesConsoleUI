@@ -15,6 +15,8 @@ charts, panels, menus, prompts and side-by-side layouts, with color themes and l
   console (CI logs, pipes, remote sessions), so the same script runs everywhere.
 - Honors [`NO_COLOR`](https://no-color.org).
 - Every command has full help: `Get-Help Write-ConsoleTable -Full`.
+- The [guide](docs/Guide.md) covers the common cases: which question to ask, colors by meaning, segments, tables,
+  step-by-step tasks and `Write-Host` through the module.
 
 ## Installation
 
@@ -57,8 +59,8 @@ interactive menu. Each example runs as part of the tests.
 |---|---|
 | Text | `Write-ConsoleText`, `Format-ConsoleText`, `Measure-ConsoleText`, `Get-ConsoleWidth`, `Clear-ConsoleScreen`, `Register-ConsoleOutputHandler`, `Unregister-ConsoleOutputHandler`, `Write-ConsoleTitle`, `Write-ConsoleHeader`, `Write-ConsoleSubtitle`, `Write-ConsoleStatus`, `Write-ConsoleInfo`, `Write-ConsoleError`, `Write-ConsoleMetadata`, `Write-ConsoleDiff`, `Write-ConsoleSeparator`, `Write-ConsoleBreadcrumb` |
 | Data | `Write-ConsoleTable`, `Show-ConsoleList`, `Write-ConsoleTree`, `Write-ConsoleChart`, `Write-ConsoleSparkline`, `Write-ConsoleBox`, `Write-ConsolePanel` |
-| Interaction | `Read-ConsoleSelection`, `Read-ConsoleMenu`, `Show-ConsoleMenu`, `Read-ConsoleChoice`, `Read-ConsoleMultiChoice`, `Read-ConsoleInput`, `Read-ConsoleConfirmation`, `Read-ConsolePassword`, `Invoke-ConsoleSpinner`, `Write-ConsoleStatusLine`, `Clear-ConsoleStatusLine`, `Show-ConsoleProgress` |
-| Lines | `Write-ConsoleLine`, `Write-ConsoleKeyValue`, `Write-ConsoleGrid`, `Register-ConsoleStyle`, `Get-ConsoleStyle`, `Unregister-ConsoleStyle`, `Set-ConsoleLayout`, `Get-ConsoleLayout`, `Start-ConsoleCapture`, `Stop-ConsoleCapture`, `Wait-ConsoleKey`, `Enable-ConsoleHostRedirect`, `Disable-ConsoleHostRedirect`, `Enable-ConsoleSimulation`, `Disable-ConsoleSimulation`, `Invoke-ConsoleSimulation` |
+| Interaction | `Read-ConsoleSelection`, `Read-ConsoleMenu`, `Show-ConsoleMenu`, `Read-ConsoleChoice`, `Read-ConsoleMultiChoice`, `Read-ConsoleInput`, `Read-ConsoleConfirmation`, `Read-ConsolePassword`, `Invoke-ConsoleWorkflow`, `Invoke-ConsoleSpinner`, `Write-ConsoleStatusLine`, `Clear-ConsoleStatusLine`, `Show-ConsoleProgress` |
+| Lines | `New-ConsoleSegment`, `Write-ConsoleLine`, `Write-ConsoleKeyValue`, `Write-ConsoleGrid`, `Register-ConsoleStyle`, `Get-ConsoleStyle`, `Unregister-ConsoleStyle`, `Set-ConsoleLayout`, `Get-ConsoleLayout`, `Start-ConsoleCapture`, `Stop-ConsoleCapture`, `Wait-ConsoleKey`, `Enable-ConsoleHostRedirect`, `Disable-ConsoleHostRedirect`, `Enable-ConsoleSimulation`, `Disable-ConsoleSimulation`, `Invoke-ConsoleSimulation` |
 | Layout | `New-ConsoleLayout`, `New-ConsoleRow`, `New-ConsoleColumn`, `Write-ConsoleLayout` |
 | Themes | `Set-ConsoleTheme`, `Get-AvailableTheme`, `Get-UIColor`, `Get-UIConfig`, `Initialize-UIConfig` |
 | Localization | `Set-UILocale`, `Get-UILocale`, `Get-LocalizedString`, `Initialize-Localization` |
@@ -98,7 +100,9 @@ Wait-ConsoleKey
   `Color`, `Width`, `Align`, `Fill` (`Cut` or `Wrap`, the rest of the line), `Gap`, `Value` and `Style`, or
   `Bar`. A `$null` segment is skipped, so a segment can depend on a condition. A wrapped segment keeps its
   following lines under its start, after a label or a severity column.
-- Write array segments with a comma in front of each, `,@('Name', 'Red')`, or as hashtables: inside `@( )`, arrays written one per line are merged into one list, and `Write-ConsoleLine` refuses a color name found as text.
+- Write each segment with `New-ConsoleSegment`, which returns a hashtable with the settings given: it needs no comma.
+  An array segment needs a comma in front of it, `,@('Name', 'Red')`, on its own line: without the comma PowerShell
+  merges the arrays, and `Write-ConsoleLine` refuses a color name found as text, and refuses the one-line form too.
 - `Register-ConsoleStyle` names the text and color of each value; lines, key-value lists, table columns
   (`Style`) and charts (`-Style`) use it, and `Get-ConsoleStyle` returns them for anything else.
 - `Set-ConsoleLayout` sets the widest line, the margin and the width to use when the console width is
@@ -106,7 +110,8 @@ Wait-ConsoleKey
 - Where the terminal supports virtual terminal sequences (PowerShell 7 in Windows Terminal, and most
   consoles), each line is written in one call, colors included: faster, and lines are never split.
 - `Enable-ConsoleHostRedirect` makes `Write-Host` in the calling script or module write through the module,
-  so code that still calls it is cleaned and captured too.
+  so code that still calls it is cleaned and captured too. It covers only the module or script that calls it; see
+  the [guide](docs/Guide.md#write-host-through-the-module).
 
 ## Themes
 
@@ -194,10 +199,17 @@ behaves as a console without keys: the options are listed and the typed key is r
 configuration), narrows the widest ones when the table does not fit in the window, aligns numbers
 to the right and underlines the header. Give a column a `Width` or an `Align` to fix them, a `Map` to show
 words instead of values and `Colors` to color each cell by its value, or a `Style` for both. Values that do
-not fit end with `…`.
+not fit end with `…`, or wrap under themselves with `Fill = 'Wrap'`. A `Bar` draws a percentage, a `Color`
+colors a whole column, and a `Cell` script block returns the segments of each cell, so a row can be made of
+segments as a line of `Write-ConsoleLine` is. See the [guide](docs/Guide.md#tables).
 Widths are measured as the console shows them: East Asian characters and emoji take two columns.
 
 ## Colors
+
+Every color parameter takes a console color, a theme role, a registered style or `#RRGGBB`. The styles
+`Ok`, `Info`, `Warning`, `Alert` and `Muted` come with the module, each one a theme role that
+`Register-ConsoleStyle` can redefine, so a script can say what a color means. See the
+[guide](docs/Guide.md#colors-by-meaning) for the recipe that replaces colors by meanings.
 
 `NO_COLOR` set to any value turns colors off in every component. `Write-ConsoleText` takes
 `{Color}` marks with any console color or theme role; `{/}` goes back to the default color and

@@ -373,10 +373,11 @@ function Set-ConsoleCursorVisible {
 function Resolve-UIColor {
     <#
     .SYNOPSIS
-        Returns the color the caller passed, or the active theme's color for the given role.
+        Returns the color the caller passed, resolved, or the active theme's color for the given role.
     .DESCRIPTION
-        Components call this for every color parameter, so Set-ConsoleTheme changes their
-        default colors while an explicit -Color still wins.
+        Components call this for every color parameter, so Set-ConsoleTheme changes their default colors while an
+        explicit -Color still wins. The explicit color may be a console color, a registered style, a theme role or
+        "#RRGGBB" (see Find-HermesColor); anything else is an error here, not later in Write-Host.
     #>
     [CmdletBinding()]
     [OutputType([string])]
@@ -387,7 +388,7 @@ function Resolve-UIColor {
         [string]$Role
     )
 
-    if (-not [string]::IsNullOrWhiteSpace($Color)) { return $Color }
+    if (-not [string]::IsNullOrWhiteSpace($Color)) { return (Resolve-HermesSegmentColor -Color $Color) }
     return (Get-UIColor -ColorType $Role -WarningAction SilentlyContinue)
 }
 

@@ -39,6 +39,7 @@
         "Failed": "Ha fallado",
         "Skipped": "Omitido",
         "Cancelled": "Cancelado: no se ha cambiado nada más",
+        "CancelledBecause": "Cancelado: {0}",
         "Summary": "{0} de {1} pasos hechos",
         "Invalid": "Cada paso necesita un Name y un Action (bloque de script)."
     },

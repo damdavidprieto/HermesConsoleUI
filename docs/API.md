@@ -1,4 +1,4 @@
-﻿# HermesConsoleUI 3.1.0: public API
+﻿# HermesConsoleUI 3.2.0: public API
 
 Generated from `HermesConsoleUI.psd1` and the help of each command. Every name listed here is exported; the
 test `tests/Unit/Hygiene.Tests.ps1` checks that none is missing.
@@ -98,6 +98,7 @@ can change or disappear in any version. They are listed at the end.
 | `Register-ConsoleStyle` | Names a set of values with the word and the color to show for each, to use in lines, tables and charts. |
 | `Unregister-ConsoleStyle` | Removes a style registered with Register-ConsoleStyle. |
 | `Get-ConsoleStyle` | Lists the registered styles, describes one, or returns the text and color a style gives a value. |
+| `New-ConsoleSegment` | Makes one segment for Write-ConsoleLine, Write-ConsoleGrid or Write-ConsoleKeyValue: a hashtable with the settings given. |
 | `Write-ConsoleLine` | Writes one line made of segments, each with its own color and width; one can fill the rest of the line. |
 | `Write-ConsoleKeyValue` | Writes labels in a column and their values next to them, wrapped under themselves. |
 | `Write-ConsoleGrid` | Writes items in columns of the same width, as many on each line as fit. |
@@ -159,22 +160,31 @@ can change or disappear in any version. They are listed at the end.
 | `ConvertTo-HermesKey` | line_components.ps1 |
 | `ConvertTo-HermesLine` | line_components.ps1 |
 | `ConvertTo-HermesSegment` | line_components.ps1 |
+| `ConvertTo-HermesStoredColor` | line_components.ps1 |
 | `ConvertTo-HermesStyleEntry` | line_components.ps1 |
+| `Find-HermesColor` | line_components.ps1 |
 | `Get-HermesLayoutDefault` | line_components.ps1 |
 | `Get-HermesLineWidth` | line_components.ps1 |
 | `Get-HermesMargin` | line_components.ps1 |
 | `Get-HermesStyle` | line_components.ps1 |
+| `Get-HermesStyleColor` | line_components.ps1 |
 | `Read-HermesHost` | line_components.ps1 |
 | `Read-HermesKey` | line_components.ps1 |
 | `Read-HermesLine` | line_components.ps1 |
 | `Resolve-HermesSegmentColor` | line_components.ps1 |
+| `Resolve-HermesStoredColor` | line_components.ps1 |
 | `Resolve-HermesStyleValue` | line_components.ps1 |
 | `Resolve-UILocaleName` | Localization.ps1 |
 | `Split-ConsoleTextLine` | text_components.ps1 |
 | `Add-ConsoleTreeLine` | visual_components.ps1 |
 | `Format-TableCell` | visual_components.ps1 |
 | `Get-ColumnValue` | visual_components.ps1 |
-| `Get-TableCellText` | visual_components.ps1 |
+| `Get-SegmentsTextWidth` | visual_components.ps1 |
+| `Get-TableCellPiece` | visual_components.ps1 |
+| `Get-TableRowHeight` | visual_components.ps1 |
+| `Get-TableRowPiece` | visual_components.ps1 |
 | `Get-TableText` | visual_components.ps1 |
+| `Limit-TableLine` | visual_components.ps1 |
 | `Resolve-TableColumn` | visual_components.ps1 |
+| `Test-TableRowPlain` | visual_components.ps1 |
 | `Write-TableBody` | visual_components.ps1 |

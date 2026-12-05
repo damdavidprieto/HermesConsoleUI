@@ -511,6 +511,69 @@ Describe 'Enable-ConsoleHostRedirect' -Tag 'CrossPlatform' {
         Get-RedirectTestCommand | Should -Be 'Cmdlet'
     }
 }
+
+Describe 'Enable-ConsoleHostRedirect with several modules' -Tag 'CrossPlatform' {
+    AfterEach {
+        Unregister-ConsoleOutputHandler -Confirm:$false
+        Get-Module HermesRedirectTest, HermesRedirectTwo, HermesRedirectPlain | Remove-Module -Force
+        Stop-ConsoleCapture -Confirm:$false
+    }
+
+    # Three modules: two redirect their Write-Host, one does not. Each function writes one line.
+    BeforeEach {
+        $null = New-Module -Name HermesRedirectTest -ScriptBlock {
+            HermesConsoleUI\Enable-ConsoleHostRedirect -Confirm:$false
+            function Show-RedirectOne { Write-Host 'from module one' }
+            function Disable-RedirectOne { HermesConsoleUI\Disable-ConsoleHostRedirect -Confirm:$false }
+            Export-ModuleMember -Function Show-RedirectOne, Disable-RedirectOne
+        } | Import-Module -PassThru
+        $null = New-Module -Name HermesRedirectTwo -ScriptBlock {
+            HermesConsoleUI\Enable-ConsoleHostRedirect -Confirm:$false
+            function Show-RedirectTwo { Write-Host 'from module two' }
+            Export-ModuleMember -Function Show-RedirectTwo
+        } | Import-Module -PassThru
+        $null = New-Module -Name HermesRedirectPlain -ScriptBlock {
+            function Show-Plain { Write-Host 'from the plain module' }
+            Export-ModuleMember -Function Show-Plain
+        } | Import-Module -PassThru
+    }
+
+    It 'redirects each module on its own: the output of a module that did not redirect stays out' {
+        Start-HandlerCapture
+        Show-RedirectOne
+        Show-RedirectTwo
+        Show-Plain
+        $script:captured | Should -Be @('from module one', 'from module two')
+    }
+
+    It 'puts the output of the redirected modules in a capture, and not the output of the others' {
+        $path = Join-Path $TestDrive 'redirect-capture.txt'
+        Start-ConsoleCapture -Path $path -Confirm:$false
+        Show-RedirectOne
+        Show-Plain
+        Stop-ConsoleCapture -Confirm:$false
+        $text = Get-Content -LiteralPath $path -Raw
+        $text | Should -Match 'from module one'
+        $text | Should -Not -Match 'from the plain module'
+    }
+
+    It 'Disable-ConsoleHostRedirect gives Write-Host back in that module, and leaves the others redirected' {
+        Start-HandlerCapture
+        Disable-RedirectOne
+        Show-RedirectOne
+        Show-RedirectTwo
+        $script:captured | Should -Be @('from module two')
+    }
+
+    It 'keeps the redirection of a module after another module is removed' {
+        Start-HandlerCapture
+        Get-Module HermesRedirectTwo | Remove-Module -Force
+        Show-RedirectOne
+        $script:captured | Should -Be @('from module one')
+    }
+
+
+}
 }
 
 Describe 'Plain text mode' -Tag 'CrossPlatform' {

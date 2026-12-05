@@ -194,7 +194,7 @@ function Register-ConsoleStyle {
     $width = 0
     if ($Map) {
         foreach ($key in $Map.Keys) {
-            $entry = ConvertTo-HermesStyleEntry -Value $Map[$key] -TextIsDefault
+            $entry = ConvertTo-HermesStyleEntry -Value $Map[$key] -TextIsDefault -For $Name
             $entries[[string]$key] = $entry
             $width = [Math]::Max($width, (Measure-ConsoleText -Text ([string]$entry[0])))
         }
@@ -204,12 +204,12 @@ function Register-ConsoleStyle {
         $limits = @(foreach ($key in $Thresholds.Keys) {
                 $number = $key -as [double]
                 if ($null -eq $number) { throw [System.ArgumentException]::new("Threshold '$key' of style '$Name' is not a number.") }
-                , @($number, (Resolve-HermesSegmentColor -Color ([string]$Thresholds[$key])))
+                , @($number, (ConvertTo-HermesStoredColor -Color ([string]$Thresholds[$key]) -For $Name))
             }) | Sort-Object { $_[0] } -Descending
     }
     $fallback = $null
     if ($null -ne $Default) {
-        $fallback = ConvertTo-HermesStyleEntry -Value $Default
+        $fallback = ConvertTo-HermesStyleEntry -Value $Default -For $Name
         if ($fallback[0]) { $width = [Math]::Max($width, (Measure-ConsoleText -Text ([string]$fallback[0]))) }
     }
     $script:HermesStyles[$Name] = @{ Name = $Name; Map = $entries; Thresholds = @($limits); Default = $fallback; Format = $Format; Width = $width }
@@ -223,18 +223,18 @@ function ConvertTo-HermesStyleEntry {
     #>
     [CmdletBinding()]
     [OutputType([object[]])]
-    param([AllowNull()][object]$Value, [switch]$TextIsDefault)
+    param([AllowNull()][object]$Value, [switch]$TextIsDefault, [string]$For)
 
     if ($Value -is [System.Collections.IDictionary] -or $Value -is [pscustomobject]) {
-        return , @((Get-ColumnValue $Value 'Text'), (Resolve-HermesSegmentColor -Color ([string](Get-ColumnValue $Value 'Color'))))
+        return , @((Get-ColumnValue $Value 'Text'), (ConvertTo-HermesStoredColor -Color ([string](Get-ColumnValue $Value 'Color')) -For $For))
     }
     if ($Value -is [System.Collections.IList]) {
         $items = @($Value)
-        $color = if ($items.Count -gt 1) { Resolve-HermesSegmentColor -Color ([string]$items[1]) } else { $null }
+        $color = if ($items.Count -gt 1) { ConvertTo-HermesStoredColor -Color ([string]$items[1]) -For $For } else { $null }
         return , @($items[0], $color)
     }
     if ($TextIsDefault) { return , @([string]$Value, $null) }
-    return , @($null, (Resolve-HermesSegmentColor -Color ([string]$Value)))
+    return , @($null, (ConvertTo-HermesStoredColor -Color ([string]$Value) -For $For))
 }
 
 function Unregister-ConsoleStyle {
@@ -323,17 +323,20 @@ function Resolve-HermesStyleValue {
     param([Parameter(Mandatory = $true)][hashtable]$Style, [AllowNull()][object]$Value)
 
     $key = [string]$Value
-    if ($Style.Map.ContainsKey($key)) { return , $Style.Map[$key] }
+    if ($Style.Map.ContainsKey($key)) {
+        $entry = $Style.Map[$key]
+        return , @($entry[0], (Resolve-HermesStoredColor -Stored ([string]$entry[1])))
+    }
     $number = $Value -as [double]
     if ($Style.Thresholds.Count -and $null -ne $number -and $key -ne '') {
         foreach ($limit in $Style.Thresholds) {
-            if ($number -ge $limit[0]) { return , @(($Style.Format -f $Value), $limit[1]) }
+            if ($number -ge $limit[0]) { return , @(($Style.Format -f $Value), (Resolve-HermesStoredColor -Stored ([string]$limit[1]))) }
         }
-        return , @(($Style.Format -f $Value), $(if ($Style.Default) { $Style.Default[1] } else { $null }))
+        return , @(($Style.Format -f $Value), (Get-HermesStyleColor -Style $Style))
     }
     if ($Style.Default) {
         $text = if ($null -ne $Style.Default[0]) { $Style.Default[0] } else { $key }
-        return , @($text, $Style.Default[1])
+        return , @($text, (Get-HermesStyleColor -Style $Style))
     }
     return , @($key, $null)
 }
@@ -342,23 +345,113 @@ function Resolve-HermesStyleValue {
 $script:HermesConsoleColorName = @{}
 foreach ($name in [Enum]::GetNames([ConsoleColor])) { $script:HermesConsoleColorName[$name] = $name }
 
+function Find-HermesColor {
+    <#
+    .SYNOPSIS
+        The console color or "#RRGGBB" a name stands for, or $null when the name is not a color.
+    .DESCRIPTION
+        Every component that takes a color accepts, in this order: a console color (Red, DarkGray...), the name of a
+        registered style (its color, see Register-ConsoleStyle), a theme role (Muted, Warning...) or "#RRGGBB". Roles
+        are read from the active theme at each call, so Set-ConsoleTheme changes them at once. A simple function: it
+        runs for every colored segment.
+    #>
+    param([AllowNull()][AllowEmptyString()][string]$Name)
+
+    if ([string]::IsNullOrWhiteSpace($Name)) { return $null }
+    $known = $script:HermesConsoleColorName[$Name]
+    if ($known) { return $known }
+    $style = $script:HermesStyles[$Name]
+    if ($style) { return (Get-HermesStyleColor -Style $style) }
+    if ($script:HermesColorRoles -contains $Name) { return (Get-UIColor -ColorType $Name -WarningAction SilentlyContinue) }
+    if ($Name -match '^#[0-9A-Fa-f]{6}$') { return $Name }
+    return $null
+}
+
 function Resolve-HermesSegmentColor {
     <#
     .SYNOPSIS
-        A console color name, "#RRGGBB" or a theme role, resolved to what Write-Host takes; '' and $null give $null.
+        A console color, a registered style, a theme role or "#RRGGBB", resolved to what Write-Host takes; '' and $null give $null.
     .DESCRIPTION
-        A simple function, like ConvertTo-HermesSegment, because it runs for every colored segment.
+        Throws for any other text, so a misspelled color fails where it is written. See Find-HermesColor for the names.
     #>
     param([string]$Color)
 
     if ([string]::IsNullOrWhiteSpace($Color)) { return $null }
-    # Console color names are looked up once; roles follow the active theme, so they are resolved every time.
+    $resolved = Find-HermesColor -Name $Color
+    if ($null -ne $resolved) { return $resolved }
+    if ($script:HermesStyles.ContainsKey($Color)) {
+        throw [System.ArgumentException]::new("The style '$Color' has no color of its own: give it one with -Default in Register-ConsoleStyle.")
+    }
+    throw [System.ArgumentException]::new("'$Color' is not a console color, a theme role, a registered style or #RRGGBB.")
+}
+
+function ConvertTo-HermesStoredColor {
+    <#
+    .SYNOPSIS
+        A color as a style keeps it: a console color, "#RRGGBB", the name of a registered style, or a role marked as a role.
+    .DESCRIPTION
+        A role is kept as "role:Name", so it reads the theme when it is used. Any other name is kept as the name of a
+        registered style, whose color is read when it is used, so a redefinition reaches every style that names it.
+        Inside the definition of a style, its own name means the role of that name: the built-in Warning is the theme's
+        warning color, and not a loop back to itself.
+    #>
+    param([AllowNull()][AllowEmptyString()][string]$Color, [string]$For)
+
+    if ([string]::IsNullOrWhiteSpace($Color)) { return $null }
     $known = $script:HermesConsoleColorName[$Color]
     if ($known) { return $known }
-    if ($script:HermesColorRoles -contains $Color) { return (Resolve-UIColor -Role $Color) }
     if ($Color -match '^#[0-9A-Fa-f]{6}$') { return $Color }
-    throw [System.ArgumentException]::new("'$Color' is not a console color, a theme role or #RRGGBB.")
+    if ($For -and $Color -ieq $For -and $script:HermesColorRoles -contains $Color) { return "role:$Color" }
+    if ($script:HermesStyles.ContainsKey($Color)) { return $Color }
+    if ($script:HermesColorRoles -contains $Color) { return "role:$Color" }
+    throw [System.ArgumentException]::new("'$Color' is not a console color, a theme role, a registered style or #RRGGBB.")
 }
+
+function Resolve-HermesStoredColor {
+    <#
+    .SYNOPSIS
+        The color a stored style color gives now: a role is read from the active theme, a style gives its own color,
+        and a console color or "#RRGGBB" is returned as it is.
+    .DESCRIPTION
+        A chain of styles that names itself is an error, found after eight steps. A style removed since it was
+        registered gives no color.
+    #>
+    param([AllowNull()][string]$Stored, [int]$Depth = 0)
+
+    if ([string]::IsNullOrEmpty($Stored)) { return $null }
+    if ($Stored.StartsWith('role:', [System.StringComparison]::Ordinal)) {
+        return (Get-UIColor -ColorType $Stored.Substring(5) -WarningAction SilentlyContinue)
+    }
+    $known = $script:HermesConsoleColorName[$Stored]
+    if ($known) { return $known }
+    if ($Stored -match '^#[0-9A-Fa-f]{6}$') { return $Stored }
+    $style = $script:HermesStyles[$Stored]
+    if (-not $style) { return $null }
+    if ($Depth -ge 8) { throw [System.InvalidOperationException]::new("The style '$Stored' refers to itself through other styles.") }
+    if (-not $style.Default) { return $null }
+    return (Resolve-HermesStoredColor -Stored ([string]$style.Default[1]) -Depth ($Depth + 1))
+}
+
+function Get-HermesStyleColor {
+    <#
+    .SYNOPSIS
+        The color of a style used as a color by name (its -Default color), or $null when it has none.
+    #>
+    param([Parameter(Mandatory = $true)][hashtable]$Style)
+
+    if (-not $Style.Default) { return $null }
+    return (Resolve-HermesStoredColor -Stored ([string]$Style.Default[1]))
+}
+
+# The severities most applications need, each a theme role, so they follow the theme; Register-ConsoleStyle redefines
+# them. Spanish names: ok, info, aviso (Warning), alerta (Alert), apagado (Muted). A segment, a table cell or a menu
+# option names them as a color (Color = 'Warning') or as a style (Style = 'Warning'). Registered here, after the color
+# helpers they use.
+Register-ConsoleStyle -Name 'Ok' -Default 'Success' -Confirm:$false
+Register-ConsoleStyle -Name 'Info' -Default 'Info' -Confirm:$false
+Register-ConsoleStyle -Name 'Warning' -Default 'Warning' -Confirm:$false
+Register-ConsoleStyle -Name 'Alert' -Default 'Error' -Confirm:$false
+Register-ConsoleStyle -Name 'Muted' -Default 'Muted' -Confirm:$false
 
 # --- Lines made of segments ----------------------------------------------------------------------------------
 
@@ -409,6 +502,9 @@ function ConvertTo-HermesSegment {
     }
     elseif ($Segment -is [System.Collections.IList]) {
         $items = @($Segment)
+        if ($items.Count -and $items[0] -is [System.Collections.IList]) {
+            throw [System.ArgumentException]::new("A segment is an array whose text is another array: the arrays were wrapped, not separated. Write each array segment on its own line with a comma in front, ,@('text', 'Red'), or use New-ConsoleSegment.")
+        }
         $s.Text = [string]$items[0]
         if ($items.Count -gt 1 -and $items[1]) { $s.Color = Resolve-HermesSegmentColor -Color ([string]$items[1]) }
         if ($items.Count -gt 2 -and $null -ne $items[2]) { $s.Width = [double]$items[2] }
@@ -533,6 +629,118 @@ function ConvertTo-HermesLine {
     return , $lines.ToArray()
 }
 
+function New-ConsoleSegment {
+    <#
+    .SYNOPSIS
+        Makes one segment for Write-ConsoleLine, Write-ConsoleGrid or Write-ConsoleKeyValue: a hashtable with the settings given.
+
+    .DESCRIPTION
+        The recommended way to write a segment. A line is a list of segments, and PowerShell flattens the arrays written
+        one per line inside @( ): @( @('Disk', 'Red') @('Free', 'Green') ) becomes four texts in one list, and the module
+        refuses the color names it finds as text. A segment made with New-ConsoleSegment is a hashtable, which PowerShell
+        never flattens, so no comma is needed:
+
+            Write-ConsoleLine @(
+                New-ConsoleSegment -Value $r.Status -Style State -Width 12
+                New-ConsoleSegment -Text $r.Id -Color DarkCyan -Width 8
+                New-ConsoleSegment -Text $r.Title -Fill Cut
+                $(if ($r.Risk) { New-ConsoleSegment -Text 'risk' -Color Alert -Gap 2 })
+            )
+
+        It returns the same hashtable as writing @{ Text = ...; Color = ... } by hand, with only the settings given. The
+        parameters are those of the keys described in Write-ConsoleLine, and they are checked here.
+
+    .PARAMETER Text
+        The text of the segment.
+
+    .PARAMETER Value
+        A value shown with -Style: the style gives the text and the color (see Register-ConsoleStyle).
+
+    .PARAMETER Color
+        A console color, a theme role, a registered style or "#RRGGBB".
+
+    .PARAMETER Style
+        A registered style that gives the text and the color of Value (or Text), or only the color of a Bar.
+
+    .PARAMETER Width
+        Columns of the segment: the text is cut with an ellipsis or padded to that width.
+
+    .PARAMETER Align
+        Left (the default) or Right within Width.
+
+    .PARAMETER Fill
+        None (the default), Cut or Wrap: the segment takes the rest of the line (only the first one does).
+
+    .PARAMETER Gap
+        Spaces before the segment, instead of the separator of the line.
+
+    .PARAMETER Bar
+        A percentage drawn as a bar of Width columns (20 by default).
+
+    .PARAMETER Max
+        The value of a full bar. 100 by default.
+
+    .PARAMETER Empty
+        The color of the empty part of a bar. The muted color of the theme by default.
+
+    .EXAMPLE
+        $segments = @(
+            New-ConsoleSegment -Value 'Compliant' -Style State -Width 12
+            New-ConsoleSegment -Text 'CIS 18.9.4' -Color DarkCyan -Width 12
+            New-ConsoleSegment -Text $rule.Title -Fill Cut
+        )
+        Write-ConsoleLine $segments
+
+        One line per rule, the state in its style, the identifier and the title cut to fit.
+
+    .EXAMPLE
+        Write-ConsoleLine @(
+            New-ConsoleSegment -Text 'L2 Recommended' -Width 16
+            New-ConsoleSegment -Bar 82 -Width 24 -Style Percent
+            New-ConsoleSegment -Value 82 -Style Percent
+        )
+
+        A level with its bar and its percentage, colored by the thresholds of the Percent style.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Makes a hashtable; changes no state.')]
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param(
+        [AllowNull()]
+        [object]$Text,
+
+        [AllowNull()]
+        [object]$Value,
+
+        [string]$Color,
+
+        [string]$Style,
+
+        [ValidateRange(0, 1000)]
+        [int]$Width,
+
+        [ValidateSet('Left', 'Right')]
+        [string]$Align,
+
+        [ValidateSet('None', 'Cut', 'Wrap')]
+        [string]$Fill,
+
+        [ValidateRange(-1, 200)]
+        [int]$Gap,
+
+        [double]$Bar,
+
+        [ValidateRange(0.0001, 1000000)]
+        [double]$Max,
+
+        [string]$Empty
+    )
+
+    $segment = @{}
+    foreach ($name in $PSBoundParameters.Keys) { $segment[$name] = $PSBoundParameters[$name] }
+    return $segment
+}
+
 function Write-ConsoleLine {
     <#
     .SYNOPSIS
@@ -545,7 +753,7 @@ function Write-ConsoleLine {
         - an array: text, color and, optionally, width;
         - a hashtable (or object) with:
             Text    the text;
-            Color   a console color, a theme role or "#RRGGBB";
+            Color   a console color, a theme role, a registered style (Ok, Info, Warning, Alert, Muted and yours) or "#RRGGBB";
             Width   columns: the text is cut with "…" or padded to exactly that width;
             Align   Left (the default) or Right within Width;
             Fill    Cut or Wrap: the segment takes the rest of the line, cut with "…" or wrapped with the
@@ -557,9 +765,11 @@ function Write-ConsoleLine {
                     the value of a full bar (100) and Empty the color of the rest.
         $null segments are skipped, so a segment can depend on a condition: $(if ($risk) { @{ ... } }).
         The text is written safely, as everywhere in the module, and is never read for color marks.
-        Array segments written one per line inside @( ) are merged by PowerShell into one flat list, so the
-        module refuses a color name found as text right after another text segment: write each array with a
-        comma in front, ,@('text', 'Red'), or as a hashtable, @{ Text = 'text'; Color = 'Red' }.
+        Write each segment with New-ConsoleSegment (a hashtable with the settings given), which is the recommended way.
+        Array segments written without a comma inside @( ) are merged by PowerShell into one flat list, so the
+        module refuses a color name found as text right after another text segment. Write each array on its own
+        line with a comma in front, ,@('text', 'Red'); on one line the arrays are wrapped instead, and the module
+        refuses that too. A hashtable, @{ Text = 'text'; Color = 'Red' }, or New-ConsoleSegment needs no comma.
         Where the terminal supports virtual terminal sequences (PowerShell 7 in Windows Terminal, and most
         consoles), each line is written in one call, which is faster and keeps lines whole.
 
@@ -635,7 +845,8 @@ function Write-ConsoleKeyValue {
         -Items is an ordered dictionary (label to value) or a list whose items are arrays (label, value, color)
         or hashtables with Label, Value and, optionally, Color, LabelColor and Style (the style colors and
         words the value). A list can repeat labels, such as a severity before each finding.
-        A value in a dictionary can also be an array (value, color) or a hashtable with Value, Color and Style.
+        A value in a dictionary can also be an array (value, color) or a hashtable with Value, Color and Style; the
+        recommended form is a segment made with New-ConsoleSegment, such as New-ConsoleSegment -Value $state -Style State.
 
     .PARAMETER Items
         The labels and values.
@@ -758,8 +969,9 @@ function Write-ConsoleGrid {
     .DESCRIPTION
         For short summaries that read better side by side, such as the result of each area: each item takes
         -ColumnWidth columns and the items flow from left to right, on as many lines as needed. With a narrow
-        console there is one item per line. An item is a string, one segment (a hashtable, see
-        Write-ConsoleLine) or an array of segments; its last segment is cut with "…" so the item fits.
+        console there is one item per line. An item is a string, one segment or an array of segments; its last segment
+        is cut with "…" so the item fits. Write the segments with New-ConsoleSegment, the recommended way (see
+        Write-ConsoleLine): an array of them needs no comma, and a hashtable is never merged by PowerShell.
 
     .PARAMETER Items
         The items.
@@ -1208,20 +1420,33 @@ function Enable-ConsoleHostRedirect {
         Makes Write-Host, in the script or module that calls this, write through HermesConsoleUI.
 
     .DESCRIPTION
-        Defines a Write-Host function in the caller's script scope (its module, when called from a module) that
-        takes the same parameters and writes with the module: control characters and escape sequences are
-        removed, NO_COLOR and "#RRGGBB" colors are honoured, status lines are cleared first, and the output
-        reaches output handlers and captures. Code that still calls Write-Host then needs no change.
-        Disable-ConsoleHostRedirect removes it. Other modules and the console keep the real Write-Host.
+        Defines a Write-Host function in the scope that calls it: the module, when it is called from a module, or
+        the script, when it is called from a script. That function takes the same parameters and writes with the
+        module: control characters and escape sequences are removed, NO_COLOR and "#RRGGBB" colors are honoured,
+        status lines are cleared first, and the output reaches output handlers and captures. Code that still calls
+        Write-Host in that module or script then needs no change.
+
+        The scope is the limit of the redirection. Other modules, other scripts and the prompt keep the real
+        Write-Host, even when several modules call this command, so each one redirects only its own output. Their
+        output is therefore not in a capture (Start-ConsoleCapture) or an output handler, unless they redirect too.
+        Calling it at the prompt is the one case that reaches other code: the function then belongs to the whole
+        session, and a warning says so. Call Disable-ConsoleHostRedirect from the same module or script to remove it;
+        nothing else is changed.
 
     .EXAMPLE
         # At the top of a module:
         Enable-ConsoleHostRedirect
+
+        Every Write-Host in the module goes through HermesConsoleUI from now on.
     #>
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Low')]
     param()
 
     if (-not $PSCmdlet.ShouldProcess('Write-Host in the calling scope', 'Redirect to HermesConsoleUI')) { return }
+    # Neither a module nor a script: the caller is the prompt, and the function would be seen by every module.
+    if (-not $PSCmdlet.SessionState.Module -and [string]::IsNullOrEmpty($PSCmdlet.MyInvocation.ScriptName)) {
+        Write-Warning 'Enable-ConsoleHostRedirect was called from the prompt: Write-Host changes for the whole session, and every module without its own Write-Host is affected. Call it from a module or a script.'
+    }
     # The function the caller gets: the same parameters, written through the module.
     $proxy = {
         [CmdletBinding()]

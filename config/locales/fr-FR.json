@@ -39,6 +39,7 @@
         "Failed": "Échec",
         "Skipped": "Ignoré",
         "Cancelled": "Annulé : rien d’autre n’a été modifié",
+        "CancelledBecause": "Annulé : {0}",
         "Summary": "{0} étapes sur {1} terminées",
         "Invalid": "Chaque étape a besoin d’un Name et d’un Action (bloc de script)."
     },

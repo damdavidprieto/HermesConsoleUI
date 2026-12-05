@@ -52,7 +52,7 @@ Export-ModuleMember -Function @(
 
     # Line components
     'Set-ConsoleLayout', 'Get-ConsoleLayout', 'Register-ConsoleStyle', 'Unregister-ConsoleStyle', 'Get-ConsoleStyle',
-    'Write-ConsoleLine', 'Write-ConsoleKeyValue', 'Write-ConsoleGrid', 'Start-ConsoleCapture', 'Stop-ConsoleCapture',
+    'New-ConsoleSegment', 'Write-ConsoleLine', 'Write-ConsoleKeyValue', 'Write-ConsoleGrid', 'Start-ConsoleCapture', 'Stop-ConsoleCapture',
     'Wait-ConsoleKey', 'Enable-ConsoleHostRedirect', 'Disable-ConsoleHostRedirect',
     'Enable-ConsoleSimulation', 'Disable-ConsoleSimulation', 'Invoke-ConsoleSimulation', 'Set-ConsoleTextMode'
 )
