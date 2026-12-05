@@ -108,10 +108,13 @@ function Show-ConsoleMenu {
             $selectableCount++
             $text = $opt
             $itemColor = $OptionColor
-            $parsedColor = [ConsoleColor]::Gray
-            if ($opt -match '^\{([a-zA-Z]+)\}(.*)' -and [Enum]::TryParse($matches[1], $true, [ref]$parsedColor)) {
-                $itemColor = $parsedColor
-                $text = $matches[2]
+            if ($opt -match '^\{([a-zA-Z]+)\}(.*)') {
+                # A mark naming a color (console color, role or registered style) colors the option; any other mark is text.
+                $markColor = Find-HermesColor -Name $matches[1]
+                if ($null -ne $markColor) {
+                    $itemColor = $markColor
+                    $text = $matches[2]
+                }
             }
             Write-HermesHost '  [' -NoNewline -ForegroundColor $muted
             Write-HermesHost ([string]$selectableCount) -NoNewline -ForegroundColor $Color
@@ -1237,7 +1240,7 @@ function ConvertTo-MenuEntry {
         elseif ($value -is [System.Collections.IList]) { $parts = @($value); $label = $parts[0]; if ($parts.Count -gt 1) { $note = $parts[1] }; if ($parts.Count -gt 2) { $color = $parts[2] } }
         elseif ($value.PSObject.Properties['Label']) { $label = $value.Label; $note = $value.Note; $color = $value.Color }
         else { $label = [string]$value }
-        [pscustomobject]@{ Key = [string]$key; Label = [string]$label; Note = [string]$note; Color = [string]$color }
+        [pscustomobject]@{ Key = [string]$key; Label = [string]$label; Note = [string]$note; Color = [string](Resolve-HermesSegmentColor -Color ([string]$color)) }
     }
 }
 
@@ -1397,13 +1400,26 @@ function Invoke-ConsoleWorkflow {
 
         Each step is a hashtable (or an object) with these properties:
           Name         Short name, shown in the list and as the step title. Required.
-          Action       Script block that does the step. It receives the shared -Context hashtable as its argument, so a
-                       step can leave values for the next ones. Required.
+          Action       Script block that does the step. It receives the shared context, a hashtable, as its argument
+                       ($c in the examples), and a step leaves its results in it for the next ones. Required.
           Explain      What the step does and why, in plain words. Shown under the title of the step.
-          Skip         $true to leave the step out. SkipReason says why, and is shown.
-        An action that throws marks its step as failed, writes the message and stops the sequence (or goes on with
-        -ContinueOnError). An action that throws [System.OperationCanceledException] ends the sequence without
-        an error: the person decided not to go on. The steps that did not run are marked NotRun.
+          Skip         $true to leave the step out, or a script block that receives the context and returns $true
+                       when the step is not needed. It is evaluated when the step's turn comes, so it can read what
+                       the earlier steps left.
+          SkipReason   Why the step is skipped, shown next to "Skipped". A string, or a script block that receives the
+                       context and returns it.
+
+        The context is the way steps share data. -Context is the hashtable the steps receive (empty by default), and
+        -Variables copies its entries into it before the first step, for the values the steps need from the caller
+        (a server name, a path, a flag). An entry of -Variables replaces the entry of -Context with the same key.
+        A step can also see the variables of the scope it is called from, because it runs there; prefer the context,
+        since a script block made with GetNewClosure() loses access to $script: variables.
+
+        The steps are the outcome: an action that throws marks its step as failed, writes the message as the reason
+        and stops the sequence (or goes on with -ContinueOnError). To fail a step with a clear reason, throw a message
+        that says what went wrong and what to do: throw "The disk has 2 GB free; 10 GB are needed." An action that
+        throws [System.OperationCanceledException] ends the sequence without an error, because the person decided not
+        to go on; its message, if any, is shown. The steps that did not run are marked NotRun.
 
         The result has Success ($true when nothing failed or was cancelled), Cancelled, Steps (Name, Status, Error,
         Output and Seconds for each; Status is Done, Failed, Cancelled, Skipped or NotRun) and Context.
@@ -1418,7 +1434,10 @@ function Invoke-ConsoleWorkflow {
         The steps, as described above.
 
     .PARAMETER Context
-        A hashtable passed to every action. Defaults to an empty one.
+        The hashtable the steps share. Defaults to an empty one; the result returns it.
+
+    .PARAMETER Variables
+        Values copied into the context before the first step. Their keys replace the keys of -Context.
 
     .PARAMETER ContinueOnError
         Go on with the next step when one fails.
@@ -1433,6 +1452,38 @@ function Invoke-ConsoleWorkflow {
         )
 
         Lists the two steps, runs them and says for each one whether it was done.
+
+    .EXAMPLE
+        $result = Invoke-ConsoleWorkflow -Title 'Copy the logs' -Variables @{ Server = 'web1'; Target = 'D:\logs' } -Steps @(
+            @{
+                Name = 'Check the target'
+                Explain = 'The copy needs the folder to exist.'
+                Action = { param($c)
+                    if (-not (Test-Path $c.Target)) { throw "The folder $($c.Target) does not exist: create it or choose another." }
+                    $c.Files = @(Get-ChildItem -Path $c.Target)
+                }
+            }
+            @{
+                Name = 'Copy from the server'
+                Explain = 'Copies the logs of the server.'
+                Skip = { param($c) $c.Files.Count -gt 0 }
+                SkipReason = { param($c) "$($c.Files.Count) files are already in $($c.Target)" }
+                Action = { param($c) Copy-Item -Path "\\$($c.Server)\logs\*" -Destination $c.Target }
+            }
+            @{
+                Name = 'Confirm'
+                Explain = 'Asks before anything is overwritten.'
+                Action = { param($c)
+                    if (-not (Read-ConsoleConfirmation -Message 'Overwrite the files?' -Default $false)) {
+                        throw [System.OperationCanceledException]::new('nothing was copied')
+                    }
+                }
+            }
+        )
+
+        The first step fails with its reason when the folder is missing; the second is skipped, with the reason
+        computed from the context, when the folder already has files; the third cancels without an error when the
+        person says no. $result.Context keeps the values the steps left.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -1447,17 +1498,21 @@ function Invoke-ConsoleWorkflow {
 
         [hashtable]$Context = @{},
 
+        [hashtable]$Variables = @{},
+
         [switch]$ContinueOnError,
 
         [switch]$NoPlan
     )
 
+    foreach ($key in $Variables.Keys) { $Context[$key] = $Variables[$key] }
     $list = @(foreach ($step in $Steps) {
             $name = "$(if ($step -is [System.Collections.IDictionary]) { $step['Name'] } else { $step.Name })"
             $action = if ($step -is [System.Collections.IDictionary]) { $step['Action'] } else { $step.Action }
             if (-not $name -or $action -isnot [scriptblock]) { throw (Get-UIText -Key 'Steps.Invalid' -Default 'Every step needs a Name and an Action script block.') }
             $get = { param($n) if ($step -is [System.Collections.IDictionary]) { $step[$n] } else { $step.$n } }
-            [pscustomobject]@{ Name = $name; Action = $action; Explain = "$(& $get 'Explain')"; Skip = [bool](& $get 'Skip'); SkipReason = "$(& $get 'SkipReason')" }
+            # Skip and SkipReason stay as given: a script block is evaluated when the step's turn comes.
+            [pscustomobject]@{ Name = $name; Action = $action; Explain = "$(& $get 'Explain')"; Skip = (& $get 'Skip'); SkipReason = (& $get 'SkipReason') }
         })
     $total = $list.Count
 
@@ -1486,9 +1541,21 @@ function Invoke-ConsoleWorkflow {
         Write-HermesHost ''
         Write-ConsoleText -Plain -Prefix ('  [{0}/{1}] ' -f $index, $total) -PrefixColor (Resolve-UIColor -Role Highlight) -Color (Resolve-UIColor -Role Primary) $s.Name
         if ($s.Explain) { Write-ConsoleText -Plain -Wrap -Prefix '      ' -Color (Resolve-UIColor -Role Muted) $s.Explain }
-        if ($s.Skip) {
+        $skipped = $false
+        $reason = ''
+        try {
+            $skipped = if ($s.Skip -is [scriptblock]) { [bool](& $s.Skip $Context) } else { [bool]$s.Skip }
+            if ($skipped) { $reason = if ($s.SkipReason -is [scriptblock]) { "$(& $s.SkipReason $Context)" } else { "$($s.SkipReason)" } }
+        }
+        catch {
+            $row.Status = 'Failed'; $row.Error = $_.Exception.Message
+            Write-ConsoleStatus -Message ((Get-UIText -Key 'Steps.Failed' -Default 'Failed') + ': ' + $row.Error) -Type Error
+            if (-not $ContinueOnError) { $stop = $true }
+            continue
+        }
+        if ($skipped) {
             $row.Status = 'Skipped'
-            Write-ConsoleStatus -Message ((Get-UIText -Key 'Steps.Skipped' -Default 'Skipped') + $(if ($s.SkipReason) { ': ' + $s.SkipReason })) -Type Info
+            Write-ConsoleStatus -Message ((Get-UIText -Key 'Steps.Skipped' -Default 'Skipped') + $(if ($reason) { ': ' + $reason })) -Type Info
             continue
         }
         $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -1499,7 +1566,11 @@ function Invoke-ConsoleWorkflow {
         }
         catch [System.OperationCanceledException] {
             $row.Status = 'Cancelled'; $cancelled = $true; $stop = $true
-            Write-ConsoleStatus -Message ((Get-UIText -Key 'Steps.Cancelled' -Default 'Cancelled: nothing else was changed') + $(if ($_.Exception.Message -and $_.Exception.GetType().Name -eq 'OperationCanceledException' -and $_.Exception.Message -notmatch '^The operation was canceled') { ': ' + $_.Exception.Message })) -Type Info
+            # A reason given by the step is shown as it is; the default message says nothing else was changed.
+            $why = [string]$_.Exception.Message
+            $named = $_.Exception.GetType().Name -eq 'OperationCanceledException' -and $why -and $why -notmatch '^The operation was canceled'
+            $text = if ($named) { (Get-UIText -Key 'Steps.CancelledBecause' -Default 'Cancelled: {0}') -f $why } else { Get-UIText -Key 'Steps.Cancelled' -Default 'Cancelled: nothing else was changed' }
+            Write-ConsoleStatus -Message $text -Type Info
         }
         catch {
             $row.Status = 'Failed'; $row.Error = $_.Exception.Message

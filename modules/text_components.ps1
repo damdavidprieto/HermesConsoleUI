@@ -516,9 +516,10 @@ function Write-ConsoleText {
 
     .DESCRIPTION
         The text is written as it is, except for color marks: {Red} (any console color name, such
-        as Green, DarkCyan or Yellow) or {Success} (a theme role: Primary, Secondary, Success,
-        Warning, Error, Info, Muted or Highlight) switches the color, and {/} goes back to the
-        default color. Write {{ for a literal "{". A mark that is not a color is written as text.
+        as Green, DarkCyan or Yellow), {Success} (a theme role: Primary, Secondary, Success,
+        Warning, Error, Info, Muted or Highlight) or {Alert} (a registered style: Ok, Info, Warning,
+        Alert and Muted come with the module, see Register-ConsoleStyle) switches the color, and {/} goes
+        back to the default color. Write {{ for a literal "{". A mark that is not a color is written as text.
         A mark can also be an exact color, {#FF8800}, shown as is where the terminal supports it and as the
         nearest console color elsewhere. With -Wrap the text is broken into lines that fit the console.
         Text from your data is written safely, like everywhere in the module: control
@@ -528,7 +529,8 @@ function Write-ConsoleText {
         The text with color marks. Accepts pipeline input, one line per item.
 
     .PARAMETER Color
-        Default color, used outside marks. Defaults to the terminal's own color.
+        Default color, used outside marks: a console color, a theme role, a registered style or "#RRGGBB".
+        Defaults to the terminal's own color.
 
     .PARAMETER NoNewline
         Do not end the line.
@@ -610,8 +612,9 @@ function Write-ConsoleText {
     )
 
     process {
-        $roles = $script:HermesColorRoles
-        $current = $Color
+        # The default color may name a console color, a registered style or a theme role; {/} goes back to it.
+        $defaultColor = if ($Color) { Resolve-HermesSegmentColor -Color $Color } else { $null }
+        $current = $defaultColor
         $segments = [System.Collections.Generic.List[object]]::new()
         $buffer = [System.Text.StringBuilder]::new()
         $flush = {
@@ -630,12 +633,8 @@ function Write-ConsoleText {
                 $end = $Text.IndexOf('}', $i + 1)
                 if ($end -gt $i) {
                     $name = $Text.Substring($i + 1, $end - $i - 1)
-                    $parsed = [ConsoleColor]::White
-                    $next = $null
-                    if ($name -eq '/') { $next = $Color }
-                    elseif ($roles -contains $name) { $next = Resolve-UIColor -Role $name }
-                    elseif ($name -match '^[A-Za-z]+$' -and [Enum]::TryParse($name, $true, [ref]$parsed)) { $next = [string]$parsed }
-                    elseif ($name -match '^#[0-9A-Fa-f]{6}$') { $next = $name }
+                    # A mark is a color when it names one (see Find-HermesColor); any other mark is written as text.
+                    $next = if ($name -eq '/') { $defaultColor } else { Find-HermesColor -Name $name }
                     if ($name -eq '/' -or $null -ne $next) {
                         & $flush
                         $current = $next
@@ -652,7 +651,7 @@ function Write-ConsoleText {
         $lineIndent = $Indent
         if ($Prefix) {
             $safePrefix = (ConvertTo-ConsoleSafeText -Text $Prefix).Replace("`n", ' ').Replace("`t", ' ')
-            $segments.Insert(0, @($safePrefix, $(if ($PrefixColor) { Resolve-HermesSegmentColor -Color $PrefixColor } else { $Color })))
+            $segments.Insert(0, @($safePrefix, $(if ($PrefixColor) { Resolve-HermesSegmentColor -Color $PrefixColor } else { $defaultColor })))
             if ($lineIndent -lt 0) { $lineIndent = Measure-ConsoleText -Text $safePrefix }
         }
         # Assigned in each branch: the output of an if would unroll the list of lines.

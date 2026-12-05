@@ -503,28 +503,40 @@ function Write-ConsoleTable {
         Displays objects as a table with aligned columns.
 
     .DESCRIPTION
-        Writes a header row, a line under it and one row per object. Each column reads one
-        property. A column with Width keeps that width; one without it is as wide as its longest
-        value or header (up to the MaxColumnWidth of the theme configuration, 80 by default), and
-        when the table does not fit in the console window the widest automatic columns are
-        narrowed. Longer values are cut with an ellipsis so the columns stay aligned. Without -Columns,
+        Writes a header row, a line under it and one row per object. Each column reads one property, or the
+        segments its Cell script block returns for the row. A column with Width keeps that width; one without it
+        is as wide as its longest value or header (up to the MaxColumnWidth of the theme configuration, 80 by
+        default), and when the table does not fit in the console window the widest automatic columns are narrowed.
+        Longer values are cut with an ellipsis (Fill Cut) or wrapped under themselves (Fill Wrap). Without -Columns,
         one column is created for each property of the first object.
-        Columns whose values are all numbers are aligned to the right; set Align to Left or Right
-        in a column definition to choose.
-        A column definition can also have Map, a hashtable that replaces values by the text to show
-        (for example Compliant by "OK"), and Colors, a hashtable from value to the color of that cell:
-        states then read as words, not only as colors. Style, the name of a style registered with
-        Register-ConsoleStyle, gives both at once, also for numbers with thresholds.
-        With -ColorMapProperty and -ColorMap, each row is colored according to the value of
-        that property, for example green for "Running" and red for "Stopped".
+
+        A column definition (a hashtable or an object) can have:
+          Header    the title of the column; it defaults to Property.
+          Property  the property that gives the value.
+          Width     characters, including the space before the next column. A Bar column includes its space too.
+          Align     Left or Right. Columns whose values are all numbers are aligned to the right.
+          Map       a hashtable that replaces values by the text to show (Compliant by "OK").
+          Colors    a hashtable from value to the color of that cell, so states read as words in color.
+          Style     a registered style (Register-ConsoleStyle) that gives the text and the color of each value, also
+                    for numbers with thresholds. Map and Colors win over it for the same value.
+          Color     the color of every cell of the column: a console color, a theme role, a registered style or
+                    "#RRGGBB". The color of a cell (Colors, Style or Cell) wins over it.
+          Fill      Cut (the default) or Wrap: a wrapped value continues on the lines below, under itself, and its
+                    row takes as many lines as its longest value.
+          Bar       $true: the value is a percentage drawn as a bar of Width characters (21 by default), colored by
+                    Style or Color. Max is the value of a full bar (100 by default). Show the number in another
+                    column of the same property.
+          Cell      a script block that receives the row and returns its segments, as Write-ConsoleLine takes them
+                    (see New-ConsoleSegment): texts, values with a style, bars. It replaces the value of Property.
+
+        With -ColorMapProperty and -ColorMap, each row is colored according to the value of that property, for
+        example green for "Running" and red for "Stopped". The colors of a column and of its cells win over the row.
 
     .PARAMETER Data
         The objects to display. Accepts pipeline input.
 
     .PARAMETER Columns
-        Column definitions: hashtables (or objects) with Header and Property, and optionally Width
-        (characters, including the space before the next column), Align (Left or Right), Map (value to
-        text shown), Colors (value to cell color) and Style (a registered style for both).
+        Column definitions, as described above.
 
     .PARAMETER Title
         Optional title shown above the table. Alias: Header.
@@ -533,11 +545,12 @@ function Write-ConsoleTable {
         Property whose value selects the row color from -ColorMap.
 
     .PARAMETER ColorMap
-        Hashtable from property value to console color, used with -ColorMapProperty.
+        Hashtable from property value to a color (console color, theme role, registered style or "#RRGGBB"), used with
+        -ColorMapProperty.
 
     .PARAMETER ReturnLines
-        Return the lines of the table (header, rule and rows, without colors) instead of writing them, for
-        panels and layouts.
+        Return the lines of the table (header, rule and the lines of the rows, without colors) instead of writing them,
+        for panels and layouts.
 
     .EXAMPLE
         Get-Service | Select-Object -First 5 | Write-ConsoleTable -Columns @(
@@ -550,10 +563,28 @@ function Write-ConsoleTable {
     .EXAMPLE
         Write-ConsoleTable -Data $results -Columns @(
             @{ Header = 'Rule'; Property = 'Name' }
-            @{ Header = 'State'; Property = 'Status'; Map = @{ Compliant = 'OK'; NonCompliant = 'Pending' }; Colors = @{ Compliant = 'Green'; NonCompliant = 'Red' } }
+            @{ Header = 'State'; Property = 'Status'; Map = @{ Compliant = 'OK'; NonCompliant = 'Pending' }; Colors = @{ Compliant = 'Ok'; NonCompliant = 'Alert' } }
         )
 
-        Shows each state as a word in its own color.
+        Shows each state as a word in the color of its meaning.
+
+    .EXAMPLE
+        Write-ConsoleTable -Data $levels -Columns @(
+            @{ Header = 'Level'; Property = 'Name'; Width = 17 }
+            @{ Header = 'Coverage'; Property = 'Percent'; Bar = $true; Width = 25; Style = 'Percent' }
+            @{ Header = '%'; Property = 'Percent'; Style = 'Percent' }
+        )
+
+        The same as one line of Write-ConsoleLine per level, with a bar of 24 characters and the percentage
+        after it: @{ Text = $name; Width = 16 }, @{ Bar = $percent; Width = 24; Style = 'Percent' }, @{ Value = $percent; Style = 'Percent' }.
+
+    .EXAMPLE
+        Write-ConsoleTable -Data $services -Columns @(
+            @{ Header = 'Service'; Property = 'DisplayName'; Width = 30; Fill = 'Wrap' }
+            @{ Header = 'State'; Width = 14; Cell = { param($row) New-ConsoleSegment -Value $row.Status -Style State } }
+        )
+
+        A row made of segments: the state is a styled segment of its own, and a long service name wraps.
 
     .EXAMPLE
         Write-ConsoleTable -Data (Get-ChildItem -File | Select-Object Name, Length) -Title "Files"
@@ -608,7 +639,7 @@ function Write-ConsoleTable {
 function Get-TableText {
     <#
     .SYNOPSIS
-        The lines of a table without colors: the title, the header, the rule and one line per row.
+        The lines of a table without colors: the title, the header, the rule and the lines of every row.
     #>
     [CmdletBinding()]
     [OutputType([string[]])]
@@ -619,88 +650,82 @@ function Get-TableText {
     $out.Add($Header.TrimEnd())
     $out.Add($Rule)
     for ($r = 0; $r -lt $RowCount; $r++) {
-        $out.Add((-join @(foreach ($col in $Columns) { Get-TableCellText -Column $col -Row $r })).TrimEnd())
+        $height = Get-TableRowHeight -Columns $Columns -Row $r
+        for ($k = 0; $k -lt $height; $k++) {
+            $pairs = @(Get-TableRowPiece -Columns $Columns -Row $r -Line $k)
+            $out.Add((-join @(foreach ($pair in $pairs) { $pair[0] })).TrimEnd())
+        }
     }
     return $out.ToArray()
 }
 
-function Get-TableCellText {
+function Get-TableRowHeight {
     <#
     .SYNOPSIS
-        The text of one cell, cut with an ellipsis or padded to its column. Resolve-TableColumn cleaned the texts once.
+        The lines a table row takes: the most lines of any of its cells (one, unless a cell wraps).
     #>
     [CmdletBinding()]
-    [OutputType([string])]
-    param($Column, [int]$Row)
+    [OutputType([int])]
+    param([object[]]$Columns, [int]$Row)
 
-    $ellipsis = [string][char]0x2026
-    $text = $Column.Texts[$Row]
-    $room = $Column.Width - 1
-    if ($Column.Wide) {
-        return (Format-ConsoleText -Text $text -Width $room -Align $(if ($Column.Align -eq 'Right') { 'Right' } else { 'Left' })) + ' '
+    $height = 1
+    foreach ($col in $Columns) {
+        if ($col.Cells[$Row].Count -gt $height) { $height = $col.Cells[$Row].Count }
     }
-    if ($text.Length -gt $room) { $text = $text.Substring(0, $room - 1) + $ellipsis }
-    if ($Column.Align -eq 'Right') { return $text.PadLeft($room) + ' ' }
-    return $text.PadRight($Column.Width)
+    return $height
 }
 
-function Write-TableBody {
+function Get-TableRowPiece {
     <#
     .SYNOPSIS
-        Writes the title, the header, the rule and the rows of a table in the colors of the theme.
+        The pairs (text, color) of one line of a table row: each column's line of its cell, padded to the column width.
+    .DESCRIPTION
+        A pair without a color takes the color of its column, or -DefaultColor (the row color) when the column has none.
     #>
     [CmdletBinding()]
-    param(
-        [string]$Title,
-        [string]$Header,
-        [string]$Rule,
-        [object[]]$Columns,
-        $Rows,
-        [string]$ColorMapProperty,
-        [hashtable]$ColorMap
-    )
+    [OutputType([object[]])]
+    param([object[]]$Columns, [int]$Row, [int]$Line, $DefaultColor)
 
-    $ellipsis = [string][char]0x2026
-    $headerColor = Resolve-UIColor -Role Secondary
-    $rowColor = Resolve-UIColor -Role Highlight
-    $cellColors = @($Columns | Where-Object { $_.CellColors }).Count -gt 0
-
-    Write-HermesHost ''
-    if ($Title) { Write-HermesHost ('  ' + $Title) -ForegroundColor (Resolve-UIColor -Role Primary) }
-    Write-HermesHost ('  ' + $Header) -ForegroundColor $headerColor
-    Write-HermesHost ('  ' + $Rule) -ForegroundColor (Resolve-UIColor -Role Muted)
-
-    $line = [System.Text.StringBuilder]::new()
-    for ($r = 0; $r -lt $Rows.Count; $r++) {
-        $color = $rowColor
-        if ($ColorMapProperty) {
-            $key = [string]$Rows[$r].$ColorMapProperty
-            if ($ColorMap.ContainsKey($key)) { $color = $ColorMap[$key] }
+    $pairs = [System.Collections.Generic.List[object]]::new()
+    foreach ($col in $Columns) {
+        $cellLines = $col.Cells[$Row]
+        # An assignment, not an if expression: an expression would unroll a line of one pair into its two texts.
+        $content = [object[]]@()
+        if ($Line -lt $cellLines.Count) { $content = $cellLines[$Line] }
+        foreach ($pair in @(Get-TableCellPiece -Column $col -Content $content)) {
+            $color = if ($pair[1]) { $pair[1] } elseif ($col.Color) { $col.Color } else { $DefaultColor }
+            $pairs.Add([object[]]@($pair[0], $color))
         }
-        if ($cellColors) {
-            # Cells with their own color: one write per cell.
-            Write-HermesHost '  ' -NoNewline
-            foreach ($col in $Columns) {
-                $cellColor = $color
-                if ($col.CellColors -and $col.CellColors[$r]) { $cellColor = $col.CellColors[$r] }
-                Write-HermesHost (Get-TableCellText -Column $col -Row $r) -NoNewline -ForegroundColor $cellColor
-            }
-            Write-HermesHost ''
-            continue
-        }
-        # The same as Get-TableCellText, written out: a function call per cell would double the time of a large table.
-        $null = $line.Clear().Append('  ')
-        foreach ($col in $Columns) {
-            if ($col.Wide) { $null = $line.Append((Get-TableCellText -Column $col -Row $r)); continue }
-            $text = $col.Texts[$r]
-            $room = $col.Width - 1
-            if ($text.Length -gt $room) { $text = $text.Substring(0, $room - 1) + $ellipsis }
-            if ($col.Align -eq 'Right') { $null = $line.Append($text.PadLeft($room)).Append(' ') }
-            else { $null = $line.Append($text.PadRight($col.Width)) }
-        }
-        Write-HermesHost $line.ToString() -ForegroundColor $color
     }
-    Write-HermesHost ''
+    return $pairs.ToArray()
+}
+
+function Get-TableCellPiece {
+    <#
+    .SYNOPSIS
+        The pairs of one line of a cell, padded so that the cell takes exactly its column width.
+    .DESCRIPTION
+        The last column of a cell is its separating space: the text is aligned in the room left, and one space ends it.
+    #>
+    [CmdletBinding()]
+    [OutputType([object[]])]
+    param($Column, [object[]]$Content)
+
+    $room = $Column.Width - 1
+    $used = 0
+    foreach ($pair in $Content) { $used += Measure-ConsoleText -Text ([string]$pair[0]) }
+    $spare = [Math]::Max(0, $room - $used)
+    $out = [System.Collections.Generic.List[object]]::new()
+    if ($Column.Align -eq 'Right') {
+        if ($spare -gt 0) { $out.Add([object[]]@((' ' * $spare), $null)) }
+        foreach ($pair in $Content) { $out.Add($pair) }
+        $out.Add([object[]]@(' ', $null))
+    }
+    else {
+        foreach ($pair in $Content) { $out.Add($pair) }
+        $out.Add([object[]]@((' ' * ($spare + 1)), $null))
+    }
+    return $out.ToArray()
 }
 
 function Format-TableCell {
@@ -717,16 +742,74 @@ function Format-TableCell {
     return (Format-ConsoleText -Text ([string]$Value) -Width ($Width - 1) -Align $side) + ' '
 }
 
+function Write-TableBody {
+    <#
+    .SYNOPSIS
+        Writes the title, the header, the rule and the rows of a table in the colors of the theme.
+    .DESCRIPTION
+        Each line of a row is written as one line of colored pieces. A cell's own color comes first, then the color
+        of its column, then the row's color from -ColorMap.
+    #>
+    [CmdletBinding()]
+    param(
+        [string]$Title,
+        [string]$Header,
+        [string]$Rule,
+        [object[]]$Columns,
+        $Rows,
+        [string]$ColorMapProperty,
+        [hashtable]$ColorMap
+    )
+
+    $headerColor = Resolve-UIColor -Role Secondary
+    $rowColor = Resolve-UIColor -Role Highlight
+    $rowColors = @{}
+    foreach ($key in $ColorMap.Keys) { $rowColors[[string]$key] = Resolve-HermesSegmentColor -Color ([string]$ColorMap[$key]) }
+
+    Write-HermesHost ''
+    if ($Title) { Write-HermesHost ('  ' + $Title) -ForegroundColor (Resolve-UIColor -Role Primary) }
+    Write-HermesHost ('  ' + $Header) -ForegroundColor $headerColor
+    Write-HermesHost ('  ' + $Rule) -ForegroundColor (Resolve-UIColor -Role Muted)
+
+    for ($r = 0; $r -lt $Rows.Count; $r++) {
+        $color = $rowColor
+        if ($ColorMapProperty) {
+            $key = [string]$Rows[$r].$ColorMapProperty
+            if ($rowColors.ContainsKey($key)) { $color = $rowColors[$key] }
+        }
+        $height = Get-TableRowHeight -Columns $Columns -Row $r
+        for ($k = 0; $k -lt $height; $k++) {
+            $pieces = [System.Collections.Generic.List[object]]::new()
+            $pieces.Add([object[]]@('  ', $null))
+            foreach ($piece in @(Get-TableRowPiece -Columns $Columns -Row $r -Line $k -DefaultColor $color)) { $pieces.Add($piece) }
+            # A row in one color is one write, as before; only rows with several colors are written in pieces.
+            $text = [System.Text.StringBuilder]::new()
+            $common = $null
+            $mixed = $false
+            foreach ($piece in $pieces) {
+                $null = $text.Append($piece[0])
+                if ($piece[1]) {
+                    if ($null -eq $common) { $common = $piece[1] } elseif ($common -ne $piece[1]) { $mixed = $true }
+                }
+            }
+            if ($mixed) { Write-HermesSegment -Segments $pieces.ToArray() }
+            elseif ($common) { Write-HermesHost $text.ToString() -ForegroundColor $common }
+            else { Write-HermesHost $text.ToString() }
+        }
+    }
+    Write-HermesHost ''
+}
+
 function Resolve-TableColumn {
     <#
     .SYNOPSIS
-        Completes the column definitions of Write-ConsoleTable: width and alignment.
+        Completes the column definitions of Write-ConsoleTable: widths, alignment, and the lines of every cell.
     .DESCRIPTION
-        Columns without Width get the length of their longest value or header plus one (at most
-        the theme's MaxColumnWidth). Each column also gets Texts: its values for every row, as
-        clean one-line text. If the table is wider than the console window, the widest
-        automatic columns are narrowed, down to 6 characters. Columns without Align are aligned
-        right when every value is a number.
+        Columns without Width get the length of their longest value or header plus one (at most the theme's
+        MaxColumnWidth); a Bar column without Width is 21 wide, and a Cell column is as wide as its longest cell.
+        If the table is wider than the console window, the widest automatic columns are narrowed, down to 6
+        characters. Columns without Align are aligned right when every value is a number. Last, the cells are laid
+        out: each cell has one line per line of text, each as wide as its column.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject[]], [object[]])]
@@ -740,64 +823,179 @@ function Resolve-TableColumn {
     if ($configured -as [int]) { $maxWidth = [int]$configured }
     $numeric = [type[]]@([byte], [sbyte], [int16], [uint16], [int], [uint32], [long], [uint64], [single], [double], [decimal])
 
-    $resolved = foreach ($col in $Columns) {
+    # Pass 1: what each column shows in each row (its text, its segments, or its number), and the width it needs.
+    $specs = [System.Collections.Generic.List[object]]::new()
+    foreach ($col in $Columns) {
         $property = Get-ColumnValue $col 'Property'
         $header = Get-ColumnValue $col 'Header'
         if ($null -eq $header) { $header = $property }
-        # Each value is read and cleaned once: the texts are used for the width and for the rows.
+        $cell = Get-ColumnValue $col 'Cell'
+        $bar = [bool](Get-ColumnValue $col 'Bar')
         $map = Get-ColumnValue $col 'Map'
         $colors = Get-ColumnValue $col 'Colors'
         $styleName = Get-ColumnValue $col 'Style'
         $style = if ($styleName) { Get-HermesStyle -Name $styleName } else { $null }
-        $cellColors = if ($colors -or $style) { [string[]]::new($Rows.Count) } else { $null }
+        $fill = [string](Get-ColumnValue $col 'Fill')
+        if ($fill -and $fill -notin 'Cut', 'Wrap') { throw [System.ArgumentException]::new("Fill of a table column must be Cut or Wrap, not '$fill'.") }
+        $max = [double](Get-ColumnValue $col 'Max')
+        if ($max -le 0) { $max = 100 }
+
         $texts = [string[]]::new($Rows.Count)
-        $keys = [string[]]::new($Rows.Count)
+        $segments = [object[]]::new($Rows.Count)
+        $values = [object[]]::new($Rows.Count)
+        $cellColors = [string[]]::new($Rows.Count)
         $longest = Measure-ConsoleText -Text ([string]$header)
-        $allNumbers = $true; $present = 0; $wide = $false
+        $allNumbers = $true
+        $present = 0
         for ($r = 0; $r -lt $Rows.Count; $r++) {
-            $value = $Rows[$r].$property
+            $value = $null
+            if ($property) { $value = $Rows[$r].$property }
+            $values[$r] = $value
             if ($null -ne $value) { $present++; if ($numeric -notcontains $value.GetType()) { $allNumbers = $false } }
-            $keys[$r] = [string]$value
-            $text = if ($map -and $map.Contains($keys[$r])) { [string]$map[$keys[$r]] } else { $keys[$r] }
+            $key = [string]$value
+            if ($cell) {
+                $segments[$r] = @(& $cell $Rows[$r])
+                $cellWidth = Get-SegmentsTextWidth -Segments $segments[$r]
+                if ($cellWidth -gt $longest) { $longest = $cellWidth }
+                continue
+            }
+            if ($bar) {
+                if ($style) { $cellColors[$r] = (Resolve-HermesStyleValue -Style $style -Value $value)[1] }
+                if ($colors -and $colors.Contains($key)) { $cellColors[$r] = Resolve-HermesSegmentColor -Color ([string]$colors[$key]) }
+                continue
+            }
+            $text = if ($map -and $map.Contains($key)) { [string]$map[$key] } else { $key }
             if ($style) {
                 $resolved = Resolve-HermesStyleValue -Style $style -Value $value
-                if (-not ($map -and $map.Contains($keys[$r]))) { $text = [string]$resolved[0] }
+                if (-not ($map -and $map.Contains($key))) { $text = [string]$resolved[0] }
                 $cellColors[$r] = $resolved[1]
             }
-            if ($colors -and $colors.Contains($keys[$r])) { $cellColors[$r] = Resolve-HermesSegmentColor -Color ([string]$colors[$keys[$r]]) }
+            if ($colors -and $colors.Contains($key)) { $cellColors[$r] = Resolve-HermesSegmentColor -Color ([string]$colors[$key]) }
             if ($script:HermesControlRegex.IsMatch($text)) { $text = ConvertTo-ConsoleSafeText -Text $text }
             $text = $text.Replace("`n", ' ').Replace("`t", ' ')
             $texts[$r] = $text
-            $textWidth = $text.Length
-            if ($script:HermesWideRegex.IsMatch($text)) { $wide = $true; $textWidth = Measure-ConsoleText -Text $text }
+            $textWidth = Measure-ConsoleText -Text $text
             if ($textWidth -gt $longest) { $longest = $textWidth }
         }
-        if ($map -or ($style -and $style.Map.Count)) { $allNumbers = $false }
+        if (($map -or ($style -and $style.Map.Count)) -or $bar -or $cell) { $allNumbers = $false }
+
         $width = Get-ColumnValue $col 'Width'
         $auto = -not ($width -as [int])
-        if ($auto) { $width = [Math]::Min([Math]::Max([int]$longest + 1, 4), $maxWidth) }
+        if ($auto) { $width = if ($bar) { 21 } else { [Math]::Min([Math]::Max([int]$longest + 1, 4), $maxWidth) } }
         if ([int]$width -lt 2) { $width = 2 }
         $align = Get-ColumnValue $col 'Align'
         if (-not $align) { $align = if ($present -and $allNumbers) { 'Right' } else { 'Left' } }
-        [pscustomobject]@{ Header = $header; Property = $property; Width = [int]$width; Align = $align; Auto = $auto; Texts = $texts; Keys = $keys; CellColors = $cellColors; Wide = $wide }
+
+        $specs.Add([pscustomobject]@{
+                Header = $header; Property = $property; Width = [int]$width; Align = $align; Auto = $auto
+                Color = (Resolve-HermesSegmentColor -Color ([string](Get-ColumnValue $col 'Color')))
+                Fill = $(if ($fill) { $fill } else { 'Cut' }); Bar = $bar; Max = $max; Cell = $cell; Style = $style
+                Texts = $texts; Segments = $segments; Values = $values; CellColors = $cellColors; Cells = $null
+            })
     }
-    $resolved = @($resolved)
 
     # Fit the console window: two spaces of indent, and the last column needs no trailing space.
     # The widest automatic column loses one character at a time, down to 6.
     $available = (Get-ConsoleWidth) - 3
     if ($available -gt 0) {
         $total = 0
-        foreach ($col in $resolved) { $total += $col.Width }
+        foreach ($spec in $specs) { $total += $spec.Width }
         while ($total -gt $available) {
             $widest = $null
-            foreach ($col in $resolved) { if ($col.Auto -and $col.Width -gt 6 -and ($null -eq $widest -or $col.Width -gt $widest.Width)) { $widest = $col } }
+            foreach ($spec in $specs) { if ($spec.Auto -and $spec.Width -gt 6 -and ($null -eq $widest -or $spec.Width -gt $widest.Width)) { $widest = $spec } }
             if ($null -eq $widest) { break }
             $widest.Width--
             $total--
         }
     }
-    return $resolved
+
+    # Pass 2: the lines of every cell, each as wide as its column (one space of the column is the separator).
+    foreach ($spec in $specs) {
+        $room = $spec.Width - 1
+        $cells = [object[]]::new($Rows.Count)
+        for ($r = 0; $r -lt $Rows.Count; $r++) {
+            $lines = [System.Collections.Generic.List[object]]::new()
+            if ($spec.Cell) {
+                foreach ($line in (ConvertTo-HermesLine -Segments $spec.Segments[$r] -Width $room -Indent 0 -Separator '' -CutLast)) {
+                    $lines.Add((Limit-TableLine -Line $line -Width $room))
+                }
+            }
+            elseif ($spec.Bar) {
+                $number = if ($null -eq $spec.Values[$r]) { $null } else { $spec.Values[$r] -as [double] }
+                $ratio = if ($null -eq $number) { 0 } else { [Math]::Min([Math]::Max($number, 0), $spec.Max) / $spec.Max }
+                $filled = [int][Math]::Round($room * $ratio)
+                $pieces = [System.Collections.Generic.List[object]]::new()
+                if ($filled -gt 0) { $pieces.Add([object[]]@((([string][char]0x2588) * $filled), $spec.CellColors[$r])) }
+                if ($room -gt $filled) { $pieces.Add([object[]]@((([string][char]0x2591) * ($room - $filled)), (Resolve-UIColor -Role Muted))) }
+                $lines.Add($pieces.ToArray())
+            }
+            elseif ($spec.Fill -eq 'Wrap') {
+                $source = [System.Collections.Generic.List[object]]::new()
+                $source.Add([object[]]@($spec.Texts[$r], $spec.CellColors[$r]))
+                foreach ($wrapped in (Split-ConsoleTextLine -Segments $source -Width $room -Indent 0)) { $lines.Add([object[]]@($wrapped)) }
+            }
+            else {
+                $text = $spec.Texts[$r]
+                if ((Measure-ConsoleText -Text $text) -gt $room) {
+                    $text = if ($script:HermesWideRegex.IsMatch($text)) { Format-ConsoleText -Text $text -Width $room -Align Left } else { $text.Substring(0, [Math]::Max(0, $room - 1)) + [string][char]0x2026 }
+                }
+                $line = [System.Collections.Generic.List[object]]::new()
+                $line.Add([object[]]@($text, $spec.CellColors[$r]))
+                $lines.Add($line.ToArray())
+            }
+            $cells[$r] = $lines.ToArray()
+        }
+        $spec.Cells = $cells
+    }
+    return $specs.ToArray()
+}
+
+function Get-SegmentsTextWidth {
+    <#
+    .SYNOPSIS
+        The width of segments laid side by side without a separator: a segment with a Width or a Bar takes that width,
+        any other takes the width of its text.
+    #>
+    [CmdletBinding()]
+    [OutputType([int])]
+    param([object[]]$Segments)
+
+    $total = 0
+    foreach ($segment in @($Segments)) {
+        if ($null -eq $segment) { continue }
+        $s = ConvertTo-HermesSegment -Segment $segment
+        $total += if ($null -ne $s.Bar -or $s.Width -gt 0) { [Math]::Max($s.Width, 0) } else { Measure-ConsoleText -Text $s.Text }
+    }
+    return $total
+}
+
+function Limit-TableLine {
+    <#
+    .SYNOPSIS
+        The pairs of a cell line cut to a width: the pair that does not fit is cut with an ellipsis, and the rest is dropped.
+    #>
+    [CmdletBinding()]
+    [OutputType([object[]])]
+    param([object[]]$Line, [int]$Width)
+
+    $out = [System.Collections.Generic.List[object]]::new()
+    $used = 0
+    foreach ($pair in @($Line)) {
+        $text = [string]$pair[0]
+        $textWidth = Measure-ConsoleText -Text $text
+        if ($used + $textWidth -le $Width) {
+            $out.Add([object[]]@($text, $pair[1]))
+            $used += $textWidth
+            continue
+        }
+        $room = $Width - $used
+        if ($room -gt 0) {
+            $cut = Format-ConsoleText -Text $text -Width $room -Align Left
+            if ($cut) { $out.Add([object[]]@($cut, $pair[1])) }
+        }
+        break
+    }
+    return , $out.ToArray()
 }
 
 function Get-ColumnValue {

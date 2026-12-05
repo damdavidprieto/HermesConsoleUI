@@ -39,6 +39,7 @@
         "Failed": "Failed",
         "Skipped": "Skipped",
         "Cancelled": "Cancelled: nothing else was changed",
+        "CancelledBecause": "Cancelled: {0}",
         "Summary": "{0} of {1} steps done",
         "Invalid": "Every step needs a Name and an Action script block."
     },

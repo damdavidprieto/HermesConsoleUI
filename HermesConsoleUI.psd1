@@ -77,6 +77,7 @@
         'Register-ConsoleStyle'
         'Unregister-ConsoleStyle'
         'Get-ConsoleStyle'
+        'New-ConsoleSegment'
         'Write-ConsoleLine'
         'Write-ConsoleKeyValue'
         'Write-ConsoleGrid'
