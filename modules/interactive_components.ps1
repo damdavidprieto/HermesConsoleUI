@@ -657,25 +657,66 @@ function Read-ConsolePassword {
         Uses Read-Host -AsSecureString, so the characters are masked while typing and the
         value is never returned as plain text. An output handler (Register-ConsoleOutputHandler) only
         receives the prompt and asterisks.
+        With -MinLength the password must have at least that many characters, and with -Repeat it is asked
+        twice and both answers must match. A short or different answer is explained and asked again, up to
+        -MaxAttempts times. An empty answer cancels at once. Both return $null when the password is not
+        accepted, so the caller can stop.
 
     .PARAMETER Prompt
         Prompt text. Defaults to "Password".
+
+    .PARAMETER MinLength
+        Fewest characters accepted. Defaults to 0 (any length).
+
+    .PARAMETER Repeat
+        Ask the password a second time and require the same text.
+
+    .PARAMETER MaxAttempts
+        How many times a rejected password is asked again. Defaults to 3.
 
     .EXAMPLE
         $credential = [pscredential]::new("admin", (Read-ConsolePassword -Prompt "Admin password"))
 
         Builds a credential without the password appearing on screen.
+
+    .EXAMPLE
+        $secure = Read-ConsolePassword -Prompt 'New password' -MinLength 12 -Repeat
+
+        Asks for a password of at least 12 characters, twice, and returns $null if it is left empty or fails 3 times.
     #>
     [CmdletBinding()]
     [OutputType([securestring])]
     param(
-        [string]$Prompt = 'Password'
+        [string]$Prompt = 'Password',
+
+        [ValidateRange(0, 256)]
+        [int]$MinLength = 0,
+
+        [switch]$Repeat,
+
+        [ValidateRange(1, 10)]
+        [int]$MaxAttempts = 3
     )
 
-    $secure = Read-HermesHost -Prompt $Prompt -AsSecureString
-    # A capture shows that something was typed, never what or how long.
-    Send-HermesAnswer ("${Prompt}: " + $(if ($secure -and $secure.Length) { '********' } else { '' }))
-    return $secure
+    $attempts = if ($MinLength -or $Repeat) { $MaxAttempts } else { 1 }
+    for ($try = 1; $try -le $attempts; $try++) {
+        $secure = Read-HermesHost -Prompt $Prompt -AsSecureString
+        # A capture shows that something was typed, never what or how long.
+        Send-HermesAnswer ("${Prompt}: " + $(if ($secure -and $secure.Length) { '********' } else { '' }))
+        if (-not $secure -or -not $secure.Length) { if ($attempts -gt 1) { return $null } else { return $secure } }
+        if ($MinLength -and $secure.Length -lt $MinLength) {
+            Write-ConsoleStatus -Message ((Get-UIText -Key 'Password.TooShort' -Default 'Too short: at least {0} characters.') -f $MinLength) -Type Warning
+            continue
+        }
+        if (-not $Repeat) { return $secure }
+        $again = Read-HermesHost -Prompt (Get-UIText -Key 'Password.Repeat' -Default 'Type it again') -AsSecureString
+        Send-HermesAnswer ((Get-UIText -Key 'Password.Repeat' -Default 'Type it again') + ': ' + $(if ($again -and $again.Length) { '********' } else { '' }))
+        $same = $again -and [Net.NetworkCredential]::new('', $secure).Password -ceq [Net.NetworkCredential]::new('', $again).Password
+        if ($same) { return $secure }
+        Write-ConsoleStatus -Message (Get-UIText -Key 'Password.Mismatch' -Default 'They do not match.') -Type Warning
+    }
+    if ($attempts -gt 1) { Write-ConsoleStatus -Message (Get-UIText -Key 'Password.GaveUp' -Default 'No valid password: nothing was changed.') -Type Info }
+    return $null
 }
 
 function Read-ConsoleSelection {
@@ -1341,4 +1382,138 @@ function Clear-ConsoleStatusLine {
     if (-not (Test-HermesLiveOutput)) { return }
     $width = Get-ConsoleWidth -Default 80
     Write-Host ("`r" + (' ' * [Math]::Max(1, $width - 1)) + "`r") -NoNewline
+}
+
+function Invoke-ConsoleWorkflow {
+    <#
+    .SYNOPSIS
+        Runs a list of steps one after another, explaining each one on screen.
+
+    .DESCRIPTION
+        Shows a title and an introduction, the numbered list of steps, and then runs each step: its number, its name
+        and what it does and why (-Explain), the step itself, and a line that says whether it was done or failed.
+        The person only sees what is happening and answers the questions a step asks (for example with
+        Read-ConsoleConfirmation or Read-ConsolePassword inside the action), so a long task stays understandable.
+
+        Each step is a hashtable (or an object) with these properties:
+          Name         Short name, shown in the list and as the step title. Required.
+          Action       Script block that does the step. It receives the shared -Context hashtable as its argument, so a
+                       step can leave values for the next ones. Required.
+          Explain      What the step does and why, in plain words. Shown under the title of the step.
+          Skip         $true to leave the step out. SkipReason says why, and is shown.
+        An action that throws marks its step as failed, writes the message and stops the sequence (or goes on with
+        -ContinueOnError). An action that throws [System.OperationCanceledException] ends the sequence without
+        an error: the person decided not to go on. The steps that did not run are marked NotRun.
+
+        The result has Success ($true when nothing failed or was cancelled), Cancelled, Steps (Name, Status, Error,
+        Output and Seconds for each; Status is Done, Failed, Cancelled, Skipped or NotRun) and Context.
+
+    .PARAMETER Title
+        Title of the task. Optional.
+
+    .PARAMETER Intro
+        A sentence that says what the task does. Shown under the title.
+
+    .PARAMETER Steps
+        The steps, as described above.
+
+    .PARAMETER Context
+        A hashtable passed to every action. Defaults to an empty one.
+
+    .PARAMETER ContinueOnError
+        Go on with the next step when one fails.
+
+    .PARAMETER NoPlan
+        Do not list the steps before running them.
+
+    .EXAMPLE
+        $result = Invoke-ConsoleWorkflow -Title 'Create the account' -Intro 'It takes one minute.' -Steps @(
+            @{ Name = 'Check the computer'; Explain = 'Makes sure nothing is missing.'; Action = { param($c) $c.ok = $true } }
+            @{ Name = 'Create it'; Explain = 'Adds the account.'; Action = { param($c) New-LocalUser -Name demo -NoPassword } }
+        )
+
+        Lists the two steps, runs them and says for each one whether it was done.
+    #>
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param(
+        [string]$Title,
+
+        [string]$Intro,
+
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [object[]]$Steps,
+
+        [hashtable]$Context = @{},
+
+        [switch]$ContinueOnError,
+
+        [switch]$NoPlan
+    )
+
+    $list = @(foreach ($step in $Steps) {
+            $name = "$(if ($step -is [System.Collections.IDictionary]) { $step['Name'] } else { $step.Name })"
+            $action = if ($step -is [System.Collections.IDictionary]) { $step['Action'] } else { $step.Action }
+            if (-not $name -or $action -isnot [scriptblock]) { throw (Get-UIText -Key 'Steps.Invalid' -Default 'Every step needs a Name and an Action script block.') }
+            $get = { param($n) if ($step -is [System.Collections.IDictionary]) { $step[$n] } else { $step.$n } }
+            [pscustomobject]@{ Name = $name; Action = $action; Explain = "$(& $get 'Explain')"; Skip = [bool](& $get 'Skip'); SkipReason = "$(& $get 'SkipReason')" }
+        })
+    $total = $list.Count
+
+    if ($Title) { Write-ConsoleTitle -Title $Title -Subtitle $Intro }
+    elseif ($Intro) { Write-ConsoleText -Plain -Wrap -Indent 2 -Color (Resolve-UIColor -Role Muted) ('  ' + $Intro) }
+
+    if (-not $NoPlan) {
+        Write-HermesHost ''
+        Write-HermesHost ('  ' + (Get-UIText -Key 'Steps.Plan' -Default 'What will happen')) -ForegroundColor (Resolve-UIColor -Role Highlight)
+        $i = 0
+        foreach ($s in $list) {
+            $i++
+            Write-ConsoleText -Plain -Wrap -Prefix ('    {0,2}. ' -f $i) -PrefixColor (Resolve-UIColor -Role Muted) -Color (Resolve-UIColor -Role Primary) $s.Name
+        }
+    }
+
+    $results = New-Object System.Collections.Generic.List[object]
+    $stop = $false
+    $cancelled = $false
+    $index = 0
+    foreach ($s in $list) {
+        $index++
+        $row = [pscustomobject]@{ Name = $s.Name; Status = 'NotRun'; Error = ''; Output = @(); Seconds = 0.0 }
+        $results.Add($row)
+        if ($stop) { continue }
+        Write-HermesHost ''
+        Write-ConsoleText -Plain -Prefix ('  [{0}/{1}] ' -f $index, $total) -PrefixColor (Resolve-UIColor -Role Highlight) -Color (Resolve-UIColor -Role Primary) $s.Name
+        if ($s.Explain) { Write-ConsoleText -Plain -Wrap -Prefix '      ' -Color (Resolve-UIColor -Role Muted) $s.Explain }
+        if ($s.Skip) {
+            $row.Status = 'Skipped'
+            Write-ConsoleStatus -Message ((Get-UIText -Key 'Steps.Skipped' -Default 'Skipped') + $(if ($s.SkipReason) { ': ' + $s.SkipReason })) -Type Info
+            continue
+        }
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        try {
+            $row.Output = @(& $s.Action $Context)
+            $row.Status = 'Done'
+            Write-ConsoleStatus -Message (Get-UIText -Key 'Steps.Done' -Default 'Done') -Type Success
+        }
+        catch [System.OperationCanceledException] {
+            $row.Status = 'Cancelled'; $cancelled = $true; $stop = $true
+            Write-ConsoleStatus -Message ((Get-UIText -Key 'Steps.Cancelled' -Default 'Cancelled: nothing else was changed') + $(if ($_.Exception.Message -and $_.Exception.GetType().Name -eq 'OperationCanceledException' -and $_.Exception.Message -notmatch '^The operation was canceled') { ': ' + $_.Exception.Message })) -Type Info
+        }
+        catch {
+            $row.Status = 'Failed'; $row.Error = $_.Exception.Message
+            Write-ConsoleStatus -Message ((Get-UIText -Key 'Steps.Failed' -Default 'Failed') + ': ' + $row.Error) -Type Error
+            if (-not $ContinueOnError) { $stop = $true }
+        }
+        finally { $clock.Stop(); $row.Seconds = [math]::Round($clock.Elapsed.TotalSeconds, 1) }
+    }
+
+    $done = @($results | Where-Object Status -EQ 'Done').Count
+    $failed = @($results | Where-Object Status -EQ 'Failed').Count
+    Write-HermesHost ''
+    $summary = (Get-UIText -Key 'Steps.Summary' -Default '{0} of {1} steps done') -f $done, $total
+    $type = if ($failed) { 'Error' } elseif ($cancelled -or ($done + @($results | Where-Object Status -EQ 'Skipped').Count) -lt $total) { 'Warning' } else { 'Success' }
+    Write-ConsoleStatus -Message $summary -Type $type
+    return [pscustomobject]@{ Success = (-not $failed -and -not $cancelled); Cancelled = $cancelled; Steps = $results.ToArray(); Context = $Context }
 }

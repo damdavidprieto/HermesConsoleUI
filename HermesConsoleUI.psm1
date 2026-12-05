@@ -44,7 +44,7 @@ Export-ModuleMember -Function @(
     # Interactive components
     'Show-ConsoleMenu', 'Read-ConsoleChoice', 'Read-ConsoleMultiChoice', 'Read-ConsoleSelection',
     'Invoke-ConsoleSpinner', 'Show-ConsoleProgress', 'Read-ConsoleInput',
-    'Read-ConsoleConfirmation', 'Read-ConsolePassword',
+    'Read-ConsoleConfirmation', 'Read-ConsolePassword', 'Invoke-ConsoleWorkflow',
     'Read-ConsoleMenu', 'Write-ConsoleStatusLine', 'Clear-ConsoleStatusLine',
 
     # Layout components

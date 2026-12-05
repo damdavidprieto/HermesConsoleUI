@@ -27,6 +27,21 @@
         "NoMatch": "(sin coincidencias)",
         "Cancelled": "(cancelado)"
     },
+    "Password": {
+        "TooShort": "Demasiado corta: mínimo {0} caracteres.",
+        "Repeat": "Escríbela otra vez",
+        "Mismatch": "No coinciden.",
+        "GaveUp": "Sin una contraseña válida: no se ha cambiado nada."
+    },
+    "Steps": {
+        "Plan": "Qué va a pasar",
+        "Done": "Hecho",
+        "Failed": "Ha fallado",
+        "Skipped": "Omitido",
+        "Cancelled": "Cancelado: no se ha cambiado nada más",
+        "Summary": "{0} de {1} pasos hechos",
+        "Invalid": "Cada paso necesita un Name y un Action (bloque de script)."
+    },
     "Choice": {
         "Invalid": "«{0}» no es una opción. Escribe una de estas: {1}"
     }

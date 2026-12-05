@@ -27,6 +27,21 @@
         "NoMatch": "(no matches)",
         "Cancelled": "(cancelled)"
     },
+    "Password": {
+        "TooShort": "Too short: at least {0} characters.",
+        "Repeat": "Type it again",
+        "Mismatch": "They do not match.",
+        "GaveUp": "No valid password: nothing was changed."
+    },
+    "Steps": {
+        "Plan": "What will happen",
+        "Done": "Done",
+        "Failed": "Failed",
+        "Skipped": "Skipped",
+        "Cancelled": "Cancelled: nothing else was changed",
+        "Summary": "{0} of {1} steps done",
+        "Invalid": "Every step needs a Name and an Action script block."
+    },
     "Choice": {
         "Invalid": "\"{0}\" is not an option. Type one of: {1}"
     }
