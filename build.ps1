@@ -20,6 +20,12 @@
 .PARAMETER TestTag
     Run only the tests with one of these tags, such as CrossPlatform (see tests/README.md).
 
+.PARAMETER ExcludeTag
+    Skip the tests with any of these tags, such as Slow.
+
+.PARAMETER SkipBuild
+    Stop after the analysis and the tests: do not copy the package into output/.
+
 .PARAMETER TestResultPath
     Also write the test results as NUnit XML to this path.
 
@@ -38,6 +44,8 @@ param(
     [switch]$SkipAnalysis,
     [switch]$SkipTests,
     [string[]]$TestTag,
+    [string[]]$ExcludeTag,
+    [switch]$SkipBuild,
     [string]$TestResultPath
 )
 
@@ -89,8 +97,14 @@ if (-not $SkipTests) {
     # The runner prints the time of each test file and throws when a test fails.
     $runner = @{}
     if ($TestTag) { $runner.Tag = $TestTag }
+    if ($ExcludeTag) { $runner.ExcludeTag = $ExcludeTag }
     if ($TestResultPath) { $runner.ResultPath = $TestResultPath }
     & (Join-Path $testsPath 'Invoke-TestSuite.ps1') @runner
+}
+
+if ($SkipBuild) {
+    Write-Host 'Skipping the package build (-SkipBuild).' -ForegroundColor Yellow
+    return
 }
 
 Write-Host "Building $outputDir..." -ForegroundColor Cyan

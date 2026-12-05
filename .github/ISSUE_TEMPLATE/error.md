@@ -1,7 +1,7 @@
 ---
-name: Bug Report
-about: Report a bug or unexpected behavior
-title: '[BUG] '
+name: Error
+about: Report an error or unexpected behavior
+title: '[ERROR] '
 labels: bug
 assignees: ''
 ---

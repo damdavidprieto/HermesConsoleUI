@@ -8,11 +8,15 @@ name: CI
 #    prompts) and the build. The package from the Windows job is then imported and checked there.
 # Pester and PSScriptAnalyzer are pinned below and cached per version. A new push cancels the run in progress.
 
+# Changes that only touch documentation or examples do not run the workflow. This is allowed because main does not
+# require these checks to merge; if that changes, remove paths-ignore so every PR gets its checks.
 on:
   push:
     branches: [ main ]
+    paths-ignore: [ '**.md', 'docs/**', 'examples/**' ]
   pull_request:
     branches: [ main ]
+    paths-ignore: [ '**.md', 'docs/**', 'examples/**' ]
   workflow_dispatch:
 
 permissions:
@@ -41,8 +45,9 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
+      # A pull request runs the full matrix; a push to main runs only Windows, the same tests again would add nothing.
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        os: ${{ github.event_name == 'pull_request' && fromJSON('["windows-latest","ubuntu-latest","macos-latest"]') || fromJSON('["windows-latest"]') }}
     steps:
       - uses: actions/checkout@v7
 

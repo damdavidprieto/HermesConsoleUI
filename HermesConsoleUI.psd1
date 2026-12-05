@@ -1,6 +1,6 @@
 ﻿@{
     RootModule           = 'HermesConsoleUI.psm1'
-    ModuleVersion        = '3.2.2'
+    ModuleVersion        = '3.2.3'
     CompatiblePSEditions = @('Core')
     GUID                 = 'a7f3e8d2-4c91-4b5a-9e7f-2d8c3a1b6e4f'
     Author               = 'David Prieto'
@@ -99,6 +99,7 @@
         PSData = @{
             Tags         = @('UI', 'Console', 'Terminal', 'TUI', 'CLI', 'Menu', 'Table', 'Chart', 'Theme', 'Localization', 'Windows', 'Linux', 'MacOS', 'PSEdition_Core')
             LicenseUri   = 'https://github.com/damdavidprieto/HermesConsoleUI/blob/main/LICENSE'
+            RequireLicenseAcceptance = $false
             ProjectUri   = 'https://github.com/damdavidprieto/HermesConsoleUI'
             ReleaseNotes = 'See https://github.com/damdavidprieto/HermesConsoleUI/blob/main/CHANGELOG.md'
         }
