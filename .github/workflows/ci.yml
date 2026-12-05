@@ -29,9 +29,9 @@ env:
   PSSCRIPTANALYZER_VERSION: 1.25.0
   # A command from the module, run in a new session to prove auto-loading works.
   SMOKE_TEST: "Write-ConsoleStatus -Message 'Auto-loaded' -Type Success; if ((Get-AvailableTheme) -notcontains 'Cyberpunk') { throw 'Themes did not load' }"
-  # Run on the package built on Windows: it loads with its 74 commands (72 functions and 2 aliases), and a simulated
-  # prompt answers the line it is given.
-  PACKAGE_CHECK: "Import-Module ./package/HermesConsoleUI/HermesConsoleUI.psd1; if ((Get-Command -Module HermesConsoleUI).Count -ne 74) { throw 'Unexpected number of commands' }; if ((Invoke-ConsoleSimulation -Answers 'ok' { Read-ConsoleInput -Prompt 'Check' }) -ne 'ok') { throw 'The simulated prompt did not answer' }"
+  # Run on the package built on Windows: it loads with every command its manifest exports (functions and aliases), and a
+  # simulated prompt answers the line it is given. The expected count is read from the manifest, so it follows the exports.
+  PACKAGE_CHECK: "Import-Module ./package/HermesConsoleUI/HermesConsoleUI.psd1; $manifest = Import-PowerShellDataFile ./package/HermesConsoleUI/HermesConsoleUI.psd1; $expected = @($manifest.FunctionsToExport).Count + @($manifest.AliasesToExport).Count; if ((Get-Command -Module HermesConsoleUI).Count -ne $expected) { throw 'Unexpected number of commands' }; if ((Invoke-ConsoleSimulation -Answers 'ok' { Read-ConsoleInput -Prompt 'Check' }) -ne 'ok') { throw 'The simulated prompt did not answer' }"
 
 jobs:
   test:
