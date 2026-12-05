@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.2.2] - 2026-12-05
+
+### Fixed
+- A `Write-Host` redirected by `Enable-ConsoleHostRedirect` from a script no longer recurses until "call depth" overflows on its first colored call (a regression of 3.2.1). The module now calls the real cmdlet by its full name.
+
 ## [3.2.1] - 2026-12-05
 
 ### Fixed
