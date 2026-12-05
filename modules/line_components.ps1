@@ -194,7 +194,7 @@ function Register-ConsoleStyle {
     $width = 0
     if ($Map) {
         foreach ($key in $Map.Keys) {
-            $entry = ConvertTo-HermesStyleEntry -Value $Map[$key] -TextIsDefault
+            $entry = ConvertTo-HermesStyleEntry -Value $Map[$key] -TextIsDefault -For $Name
             $entries[[string]$key] = $entry
             $width = [Math]::Max($width, (Measure-ConsoleText -Text ([string]$entry[0])))
         }
@@ -204,12 +204,12 @@ function Register-ConsoleStyle {
         $limits = @(foreach ($key in $Thresholds.Keys) {
                 $number = $key -as [double]
                 if ($null -eq $number) { throw [System.ArgumentException]::new("Threshold '$key' of style '$Name' is not a number.") }
-                , @($number, (ConvertTo-HermesStoredColor -Color ([string]$Thresholds[$key])))
+                , @($number, (ConvertTo-HermesStoredColor -Color ([string]$Thresholds[$key]) -For $Name))
             }) | Sort-Object { $_[0] } -Descending
     }
     $fallback = $null
     if ($null -ne $Default) {
-        $fallback = ConvertTo-HermesStyleEntry -Value $Default
+        $fallback = ConvertTo-HermesStyleEntry -Value $Default -For $Name
         if ($fallback[0]) { $width = [Math]::Max($width, (Measure-ConsoleText -Text ([string]$fallback[0]))) }
     }
     $script:HermesStyles[$Name] = @{ Name = $Name; Map = $entries; Thresholds = @($limits); Default = $fallback; Format = $Format; Width = $width }
@@ -223,18 +223,18 @@ function ConvertTo-HermesStyleEntry {
     #>
     [CmdletBinding()]
     [OutputType([object[]])]
-    param([AllowNull()][object]$Value, [switch]$TextIsDefault)
+    param([AllowNull()][object]$Value, [switch]$TextIsDefault, [string]$For)
 
     if ($Value -is [System.Collections.IDictionary] -or $Value -is [pscustomobject]) {
-        return , @((Get-ColumnValue $Value 'Text'), (ConvertTo-HermesStoredColor -Color ([string](Get-ColumnValue $Value 'Color'))))
+        return , @((Get-ColumnValue $Value 'Text'), (ConvertTo-HermesStoredColor -Color ([string](Get-ColumnValue $Value 'Color')) -For $For))
     }
     if ($Value -is [System.Collections.IList]) {
         $items = @($Value)
-        $color = if ($items.Count -gt 1) { ConvertTo-HermesStoredColor -Color ([string]$items[1]) } else { $null }
+        $color = if ($items.Count -gt 1) { ConvertTo-HermesStoredColor -Color ([string]$items[1]) -For $For } else { $null }
         return , @($items[0], $color)
     }
     if ($TextIsDefault) { return , @([string]$Value, $null) }
-    return , @($null, (ConvertTo-HermesStoredColor -Color ([string]$Value)))
+    return , @($null, (ConvertTo-HermesStoredColor -Color ([string]$Value) -For $For))
 }
 
 function Unregister-ConsoleStyle {
@@ -388,37 +388,45 @@ function Resolve-HermesSegmentColor {
 function ConvertTo-HermesStoredColor {
     <#
     .SYNOPSIS
-        A color as a style keeps it: the console color, the "#RRGGBB", the role name or another style's name.
+        A color as a style keeps it: a console color, "#RRGGBB", the name of a registered style, or a role marked as a role.
     .DESCRIPTION
-        A role and a style stay names, so they follow the theme and the registrations made later. A style can
-        name another style as its color (a threshold that is "Alert"), as long as the chain does not come back
-        to itself (Resolve-HermesStoredColor checks it).
+        A role is kept as "role:Name", so it reads the theme when it is used. Any other name is kept as the name of a
+        registered style, whose color is read when it is used, so a redefinition reaches every style that names it.
+        Inside the definition of a style, its own name means the role of that name: the built-in Warning is the theme's
+        warning color, and not a loop back to itself.
     #>
-    param([AllowNull()][AllowEmptyString()][string]$Color)
+    param([AllowNull()][AllowEmptyString()][string]$Color, [string]$For)
 
     if ([string]::IsNullOrWhiteSpace($Color)) { return $null }
     $known = $script:HermesConsoleColorName[$Color]
     if ($known) { return $known }
-    if ($script:HermesColorRoles -contains $Color) { return $Color }
     if ($Color -match '^#[0-9A-Fa-f]{6}$') { return $Color }
+    if ($For -and $Color -ieq $For -and $script:HermesColorRoles -contains $Color) { return "role:$Color" }
     if ($script:HermesStyles.ContainsKey($Color)) { return $Color }
+    if ($script:HermesColorRoles -contains $Color) { return "role:$Color" }
     throw [System.ArgumentException]::new("'$Color' is not a console color, a theme role, a registered style or #RRGGBB.")
 }
 
 function Resolve-HermesStoredColor {
     <#
     .SYNOPSIS
-        The color a style gives now: a stored role is read from the active theme, a stored style gives its own color,
-        and any other color is returned as it is.
+        The color a stored style color gives now: a role is read from the active theme, a style gives its own color,
+        and a console color or "#RRGGBB" is returned as it is.
     .DESCRIPTION
-        A chain of styles that names itself is an error, found after eight steps.
+        A chain of styles that names itself is an error, found after eight steps. A style removed since it was
+        registered gives no color.
     #>
     param([AllowNull()][string]$Stored, [int]$Depth = 0)
 
     if ([string]::IsNullOrEmpty($Stored)) { return $null }
-    if ($script:HermesColorRoles -contains $Stored) { return (Get-UIColor -ColorType $Stored -WarningAction SilentlyContinue) }
+    if ($Stored.StartsWith('role:', [System.StringComparison]::Ordinal)) {
+        return (Get-UIColor -ColorType $Stored.Substring(5) -WarningAction SilentlyContinue)
+    }
+    $known = $script:HermesConsoleColorName[$Stored]
+    if ($known) { return $known }
+    if ($Stored -match '^#[0-9A-Fa-f]{6}$') { return $Stored }
     $style = $script:HermesStyles[$Stored]
-    if (-not $style) { return $Stored }
+    if (-not $style) { return $null }
     if ($Depth -ge 8) { throw [System.InvalidOperationException]::new("The style '$Stored' refers to itself through other styles.") }
     if (-not $style.Default) { return $null }
     return (Resolve-HermesStoredColor -Stored ([string]$style.Default[1]) -Depth ($Depth + 1))

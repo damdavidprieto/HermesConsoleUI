@@ -129,6 +129,20 @@ Describe 'Every color parameter accepts a style or a role' -Tag 'CrossPlatform' 
         Unregister-ConsoleStyle -Name 'OnlyValues' -Confirm:$false
     }
 
+    It 'a threshold that names a style follows the redefinition of that style, as a color does' {
+        Register-ConsoleStyle -Name 'Warning' -Default 'Magenta' -Confirm:$false
+        try {
+            Register-ConsoleStyle -Name 'Gauge2' -Thresholds @{ 0 = 'Alert'; 70 = 'Warning' } -Confirm:$false
+            (Get-ConsoleStyle -Name Gauge2 -Value 80).Color | Should -Be 'Magenta'
+            (Get-ConsoleStyle -Name Warning -Value 'x').Color | Should -Be 'Magenta'
+        }
+        finally {
+            Register-ConsoleStyle -Name 'Warning' -Default 'Warning' -Confirm:$false
+            Unregister-ConsoleStyle -Name 'Gauge2' -Confirm:$false
+        }
+        (Get-ConsoleStyle -Name Warning -Value 'x').Color | Should -Be (Get-UIColor -ColorType Warning)
+    }
+
     It 'a style can name another style for its thresholds, and a cycle of styles is an error' {
         Register-ConsoleStyle -Name 'Gauge' -Thresholds @{ 0 = 'Alert'; 70 = 'Warning'; 100 = 'Ok' } -Format '{0} %' -Confirm:$false
         (Get-ConsoleStyle -Name Gauge -Value 30).Color | Should -Be (Get-UIColor -ColorType Error)
