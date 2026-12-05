@@ -10,7 +10,7 @@ without removing terminal escape sequences; update to 2.2.0 or later.
 From 2.2.0, every component removes terminal control sequences (ANSI CSI/OSC, carriage returns and
 other control characters) from the text it writes, so data such as file names or log lines cannot
 restyle the console, overwrite earlier lines or set the clipboard. Script blocks you pass to
-`Invoke-ConsoleMenu`, `Write-ConsolePanel` or `Invoke-ConsoleSpinner` run with your own permissions:
+`Write-ConsolePanel` or `Invoke-ConsoleSpinner` run with your own permissions:
 never build them from untrusted input.
 
 ## Reporting a Vulnerability

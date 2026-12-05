@@ -2,7 +2,7 @@
     # The tests check colors: NO_COLOR set on this computer would drop them (it is restored afterwards).
     $script:savedNoColorAll = $env:NO_COLOR
     $env:NO_COLOR = $null
-    $manifestPath = Join-Path $PSScriptRoot '..\..\HermesConsoleUI.psd1'
+    $manifestPath = Join-Path $PSScriptRoot '../../HermesConsoleUI.psd1'
     Get-Module HermesConsoleUI | Remove-Module -Force
     Import-Module $manifestPath -Force
 
@@ -15,7 +15,7 @@ AfterAll {
     Get-Module HermesConsoleUI | Remove-Module -Force
 }
 
-Describe 'ConvertTo-ConsoleSafeText' {
+Describe 'ConvertTo-ConsoleSafeText' -Tag 'CrossPlatform' {
     It 'removes <Name>' -TestCases @(
         @{ Name = 'color codes (CSI)'; Raw = "$([char]27)[31mred$([char]27)[0m"; Expected = 'red' }
         @{ Name = 'cursor movement (CSI)'; Raw = "ok$([char]27)[2A$([char]27)[2Kfake"; Expected = 'okfake' }
@@ -39,7 +39,7 @@ Describe 'ConvertTo-ConsoleSafeText' {
     }
 }
 
-Describe 'Components do not write control sequences' {
+Describe 'Components do not write control sequences' -Tag 'CrossPlatform' {
     BeforeEach {
         $script:written = [System.Collections.Generic.List[string]]::new()
         Mock -ModuleName HermesConsoleUI Write-Host { $script:written.Add(($Object -join ' ')) }
@@ -58,7 +58,7 @@ Describe 'Components do not write control sequences' {
     }
 }
 
-Describe 'Input validation' {
+Describe 'Input validation' -Tag 'CrossPlatform' {
     It 'Read-ConsoleMultiChoice ignores 0, out-of-range, overflowing and repeated indexes' {
         Mock -ModuleName HermesConsoleUI Write-Host { }
         Mock -ModuleName HermesConsoleUI Read-Host { '0, 2,2 ,99999999999999,3,4' }

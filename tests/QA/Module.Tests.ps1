@@ -116,10 +116,10 @@ Describe 'Manifest' {
         $manifest.PrivateData.PSData.Tags | Should -Not -BeNullOrEmpty
     }
 
-    It 'supports Windows PowerShell 5.1 and PowerShell 7' {
-        [version]$manifest.PowerShellVersion | Should -Be ([version]'5.1')
-        $manifest.CompatiblePSEditions | Should -Contain 'Desktop'
+    It 'supports PowerShell 7' {
+        [version]$manifest.PowerShellVersion | Should -Be ([version]'7.0')
         $manifest.CompatiblePSEditions | Should -Contain 'Core'
+        $manifest.CompatiblePSEditions | Should -Not -Contain 'Desktop'
     }
 
     It 'lists exports explicitly, without wildcards' {

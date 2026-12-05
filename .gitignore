@@ -3,6 +3,7 @@ output/
 
 # Test results
 TestResults/
+test-results/
 testResults.xml
 coverage.xml
 

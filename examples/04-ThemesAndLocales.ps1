@@ -16,7 +16,7 @@ Set-ConsoleTheme -ThemeName Custom -CustomColors @{ Primary = 'DarkCyan'; Succes
 Write-ConsoleTitle -Title 'Theme: Custom'
 Set-ConsoleTheme -ThemeName Default
 
-foreach ($locale in Get-AvailableLocale | Sort-Object) {
+foreach ($locale in 'en-US', 'es-ES', 'fr-FR') {
     Set-UILocale -Locale $locale
     Write-ConsoleInfo -Message "$locale -> $(Get-LocalizedString -Key 'Menu.SelectPrompt')"
 }

@@ -75,7 +75,7 @@ function Initialize-Localization {
         foreach ($file in $localeFiles) {
             $localeName = [System.IO.Path]::GetFileNameWithoutExtension($file.Name)
             try {
-                # -Encoding UTF8: Windows PowerShell 5.1 reads files without a BOM as ANSI otherwise.
+                # -Encoding UTF8: the file is read as UTF-8 whether or not it starts with a byte order mark.
                 $content = Get-Content -LiteralPath $file.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
                 $script:LocaleResources[$localeName] = $content
                 Write-Verbose "Loaded locale: $localeName"
@@ -232,25 +232,4 @@ function Get-UILocale {
     param()
 
     return $script:ActiveLocale
-}
-
-function Get-AvailableLocale {
-    <#
-    .SYNOPSIS
-        Gets list of available locales.
-
-    .DESCRIPTION
-        Returns the codes of the loaded locales, which can be passed to Set-UILocale.
-        The old name Get-AvailableLocales still works as an alias.
-
-    .EXAMPLE
-        Get-AvailableLocale
-
-        Returns @("en-US", "es-ES", "fr-FR")
-    #>
-    [CmdletBinding()]
-    [OutputType([string[]], [object[]])]
-    param()
-
-    return @($script:LocaleResources.Keys)
 }

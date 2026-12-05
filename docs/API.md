@@ -1,4 +1,4 @@
-# HermesConsoleUI 2.10.0: public API
+# HermesConsoleUI 3.0.0: public API
 
 Generated from `HermesConsoleUI.psd1` and the help of each command. Every name listed here is exported; the
 test `tests/Unit/Hygiene.Tests.ps1` checks that none is missing.
@@ -21,15 +21,12 @@ can change or disappear in any version. They are listed at the end.
 | `Initialize-UIConfig` | Initializes the UI configuration system. |
 | `Get-UIConfig` | Gets the current UI configuration. |
 | `Get-UIColor` | Gets a color from the active theme. |
-| `Get-UIIcon` | Gets an icon from the configuration. |
 | `Set-ConsoleTheme` | Changes the active UI theme. |
-| `Get-ConsoleTheme` | Gets the current active theme name. |
 | `Get-AvailableTheme` | Gets list of available themes. |
 | `Initialize-Localization` | Initializes the localization system. |
 | `Get-LocalizedString` | Retrieves a localized string by key path. |
 | `Set-UILocale` | Changes the active UI locale. |
 | `Get-UILocale` | Gets the current active UI locale. |
-| `Get-AvailableLocale` | Gets list of available locales. |
 
 ## Text components
 
@@ -42,7 +39,6 @@ can change or disappear in any version. They are listed at the end.
 | `Write-ConsoleInfo` | Displays an informational message with an info icon. |
 | `Write-ConsoleStatus` | Displays a status message with an icon and a color for its type. |
 | `Write-ConsoleMetadata` | Displays a hashtable as a titled list of key-value pairs. |
-| `Write-ConsoleSummary` | Displays a summary section with labeled values. |
 | `Write-ConsoleDiff` | Displays a before and after comparison of a value. |
 | `Write-ConsoleSeparator` | Displays a horizontal separator line. |
 | `Write-ConsoleBreadcrumb` | Displays a navigation breadcrumb trail. |
@@ -74,14 +70,11 @@ can change or disappear in any version. They are listed at the end.
 | `Read-ConsoleChoice` | Reads a menu choice and returns it as a number. |
 | `Read-ConsoleMultiChoice` | Lets the user pick several options by number and returns the chosen options. |
 | `Read-ConsoleSelection` | Lets the user pick one option, or several with -Multiple, with the arrow keys. |
-| `Invoke-ConsoleMenu` | Shows a menu, runs the selected action and repeats until the user exits. |
 | `Invoke-ConsoleSpinner` | Runs a script block in a background job while showing a spinner. |
-| `Write-ConsoleProgress` | Updates the PowerShell progress bar. |
 | `Show-ConsoleProgress` | Writes an inline text progress bar with its percentage. |
 | `Read-ConsoleInput` | Prompts the user for a line of text and returns it. |
 | `Read-ConsoleConfirmation` | Asks a yes/no question and returns $true for yes. |
 | `Read-ConsolePassword` | Prompts for a password without showing it and returns it as a SecureString. |
-| `Show-ConsoleNotification` | Displays a one-line notification such as "[Warning] Disk almost full". |
 | `Read-ConsoleMenu` | Shows a menu of keyed options, with notes and a recommended one, and returns the key chosen. |
 | `Write-ConsoleStatusLine` | Shows a line of progress that is rewritten in place, such as " 42 % Checking the firewall". |
 | `Clear-ConsoleStatusLine` | Removes the line shown by Write-ConsoleStatusLine. |
@@ -115,13 +108,12 @@ can change or disappear in any version. They are listed at the end.
 | `Enable-ConsoleSimulation` | Makes the prompts read simulated keys and answers, for tests of scripts that use the module. |
 | `Disable-ConsoleSimulation` | Ends the simulation started with Enable-ConsoleSimulation: prompts read the real console again. |
 | `Invoke-ConsoleSimulation` | Runs a script block with simulated keys and answers, and ends the simulation afterwards. |
+| `Set-ConsoleTextMode` | Switches the screen output to plain text, or back to colors, for the rest of the session. |
 
 ## Aliases
 
 | Alias | Command |
 |---|---|
-| `Get-AvailableThemes` | `Get-AvailableTheme` |
-| `Get-AvailableLocales` | `Get-AvailableLocale` |
 
 ## Internal helpers
 
@@ -142,8 +134,8 @@ can change or disappear in any version. They are listed at the end.
 | `Set-ConsoleCursorRow` | helpers.ps1 |
 | `Set-ConsoleCursorVisible` | helpers.ps1 |
 | `Test-ClearScreenAllowed` | helpers.ps1 |
-| `Test-EmojiSupport` | helpers.ps1 |
 | `Test-HermesLiveOutput` | helpers.ps1 |
+| `Test-HermesPlainText` | helpers.ps1 |
 | `Test-HermesTrueColor` | helpers.ps1 |
 | `Test-InteractiveConsole` | helpers.ps1 |
 | `Test-NoColor` | helpers.ps1 |
@@ -173,6 +165,7 @@ can change or disappear in any version. They are listed at the end.
 | `Get-HermesStyle` | line_components.ps1 |
 | `Read-HermesHost` | line_components.ps1 |
 | `Read-HermesKey` | line_components.ps1 |
+| `Read-HermesLine` | line_components.ps1 |
 | `Resolve-HermesSegmentColor` | line_components.ps1 |
 | `Resolve-HermesStyleValue` | line_components.ps1 |
 | `Resolve-UILocaleName` | Localization.ps1 |

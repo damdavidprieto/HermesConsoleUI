@@ -1,13 +1,13 @@
 ﻿@{
     RootModule           = 'HermesConsoleUI.psm1'
-    ModuleVersion        = '2.10.0'
-    CompatiblePSEditions = @('Desktop', 'Core')
+    ModuleVersion        = '3.0.0'
+    CompatiblePSEditions = @('Core')
     GUID                 = 'a7f3e8d2-4c91-4b5a-9e7f-2d8c3a1b6e4f'
     Author               = 'David Prieto'
     CompanyName          = 'David Prieto'
     Copyright            = '(c) 2026 David Prieto. Licensed under the MIT License.'
-    Description          = 'Console UI components for PowerShell scripts: titles, status messages, tables, lists, trees, charts, panels, menus, prompts and side-by-side layouts, with color themes and localized prompts (en-US, es-ES, fr-FR). No dependencies. Windows PowerShell 5.1 and PowerShell 7+.'
-    PowerShellVersion    = '5.1'
+    Description          = 'Console UI components for PowerShell scripts: titles, status messages, tables, lists, trees, charts, panels, menus, prompts and side-by-side layouts, with color themes and localized prompts (en-US, es-ES, fr-FR). No dependencies. PowerShell 7.0 or later.'
+    PowerShellVersion    = '7.0'
 
     # Keep in sync with Export-ModuleMember in HermesConsoleUI.psm1 (tests/Unit/Manifest.Tests.ps1 checks it).
     FunctionsToExport    = @(
@@ -15,15 +15,12 @@
         'Initialize-UIConfig'
         'Get-UIConfig'
         'Get-UIColor'
-        'Get-UIIcon'
         'Set-ConsoleTheme'
-        'Get-ConsoleTheme'
         'Get-AvailableTheme'
         'Initialize-Localization'
         'Get-LocalizedString'
         'Set-UILocale'
         'Get-UILocale'
-        'Get-AvailableLocale'
 
         # Text components
         'Write-ConsoleTitle'
@@ -33,7 +30,6 @@
         'Write-ConsoleInfo'
         'Write-ConsoleStatus'
         'Write-ConsoleMetadata'
-        'Write-ConsoleSummary'
         'Write-ConsoleDiff'
         'Write-ConsoleSeparator'
         'Write-ConsoleBreadcrumb'
@@ -59,14 +55,11 @@
         'Read-ConsoleChoice'
         'Read-ConsoleMultiChoice'
         'Read-ConsoleSelection'
-        'Invoke-ConsoleMenu'
         'Invoke-ConsoleSpinner'
-        'Write-ConsoleProgress'
         'Show-ConsoleProgress'
         'Read-ConsoleInput'
         'Read-ConsoleConfirmation'
         'Read-ConsolePassword'
-        'Show-ConsoleNotification'
         'Read-ConsoleMenu'
         'Write-ConsoleStatusLine'
         'Clear-ConsoleStatusLine'
@@ -94,15 +87,15 @@
         'Enable-ConsoleSimulation'
         'Disable-ConsoleSimulation'
         'Invoke-ConsoleSimulation'
+        'Set-ConsoleTextMode'
     )
     CmdletsToExport      = @()
     VariablesToExport    = @()
-    # Plural names from 2.1 and earlier, kept so existing scripts keep working.
-    AliasesToExport      = @('Get-AvailableThemes', 'Get-AvailableLocales')
+    AliasesToExport      = @()
 
     PrivateData          = @{
         PSData = @{
-            Tags         = @('UI', 'Console', 'Terminal', 'TUI', 'CLI', 'Menu', 'Table', 'Chart', 'Theme', 'Localization', 'Windows', 'Linux', 'MacOS', 'PSEdition_Desktop', 'PSEdition_Core')
+            Tags         = @('UI', 'Console', 'Terminal', 'TUI', 'CLI', 'Menu', 'Table', 'Chart', 'Theme', 'Localization', 'Windows', 'Linux', 'MacOS', 'PSEdition_Core')
             LicenseUri   = 'https://github.com/damdavidprieto/HermesConsoleUI/blob/main/LICENSE'
             ProjectUri   = 'https://github.com/damdavidprieto/HermesConsoleUI'
             ReleaseNotes = 'See https://github.com/damdavidprieto/HermesConsoleUI/blob/main/CHANGELOG.md'

@@ -5,7 +5,7 @@ BeforeAll {
     # The tests check colors: NO_COLOR set on this computer would drop them (it is restored afterwards).
     $script:savedNoColorAll = $env:NO_COLOR
     $env:NO_COLOR = $null
-    $script:root = Join-Path $PSScriptRoot '..\..'
+    $script:root = Join-Path $PSScriptRoot '../..'
     Get-Module HermesConsoleUI | Remove-Module -Force
     Import-Module (Join-Path $script:root 'HermesConsoleUI.psd1') -Force
 
@@ -26,17 +26,16 @@ BeforeAll {
 
 AfterAll {
     $env:NO_COLOR = $script:savedNoColorAll
-    Initialize-UIConfig -ConfigPath (Join-Path $script:root 'config\ui_config.json')
+    Initialize-UIConfig -ConfigPath (Join-Path $script:root 'config/ui_config.json')
     Get-Module HermesConsoleUI | Remove-Module -Force
 }
 
-Describe 'Configuration files' {
-    AfterEach { Initialize-UIConfig -ConfigPath (Join-Path $script:root 'config\ui_config.json') }
+Describe 'Configuration files' -Tag 'CrossPlatform' {
+    AfterEach { Initialize-UIConfig -ConfigPath (Join-Path $script:root 'config/ui_config.json') }
 
     It 'works with a file that only changes one setting' {
         Use-Config '{ "UILibrary": { "Components": { "Table": { "MaxColumnWidth": 12 } } } }'
         Get-UIColor -ColorType Success | Should -Be 'Green'
-        Get-UIIcon -IconType Warning | Should -Be '[!]'
         Get-UIConfig -Section 'UILibrary.Components.Table.MaxColumnWidth' | Should -Be 12
     }
 
@@ -62,12 +61,12 @@ Describe 'Configuration files' {
     }
 
     It 'ships a file with only settings the module reads' {
-        $config = Get-Content -LiteralPath (Join-Path $script:root 'config\ui_config.json') -Raw | ConvertFrom-Json
-        @($config.UILibrary.Components.PSObject.Properties.Name | Sort-Object) | Should -Be @('Status', 'Table')
+        $config = Get-Content -LiteralPath (Join-Path $script:root 'config/ui_config.json') -Raw | ConvertFrom-Json
+        @($config.UILibrary.Components.PSObject.Properties.Name | Sort-Object) | Should -Be @('Table')
     }
 }
 
-Describe 'Locales' {
+Describe 'Locales' -Tag 'CrossPlatform' {
     AfterEach { Set-UILocale -Locale en-US }
 
     It 'uses a locale of the same language for a culture without its own file' {
@@ -84,7 +83,7 @@ Describe 'Locales' {
                 if ($p.Value -is [pscustomobject]) { Get-Key $p.Value "$Prefix$($p.Name)." } else { "$Prefix$($p.Name)" }
             }
         }
-        $folder = Join-Path $script:root 'config\locales'
+        $folder = Join-Path $script:root 'config/locales'
         $english = @(Get-Key (Get-Content (Join-Path $folder 'en-US.json') -Raw -Encoding UTF8 | ConvertFrom-Json) '' | Sort-Object)
         foreach ($file in Get-ChildItem $folder -Filter *.json) {
             $keys = @(Get-Key (Get-Content $file.FullName -Raw -Encoding UTF8 | ConvertFrom-Json) '' | Sort-Object)
@@ -93,7 +92,7 @@ Describe 'Locales' {
     }
 }
 
-Describe 'Input that runs out' {
+Describe 'Input that runs out' -Tag 'CrossPlatform' {
     BeforeEach {
         Start-HostCapture
         Mock -ModuleName HermesConsoleUI Read-Host { $null }
@@ -114,7 +113,7 @@ Describe 'Input that runs out' {
     }
 }
 
-Describe 'Options with the same text' {
+Describe 'Options with the same text' -Tag 'CrossPlatform' {
     BeforeEach { Start-HostCapture }
 
     It 'Read-ConsoleMultiChoice -ReturnIndex tells them apart' {
@@ -135,7 +134,7 @@ Describe 'Options with the same text' {
     }
 }
 
-Describe 'Trees, tables and layouts' {
+Describe 'Trees, tables and layouts' -Tag 'CrossPlatform' {
     BeforeEach { Start-HostCapture }
 
     It 'Write-ConsoleTree draws the last item of each level with a corner' {

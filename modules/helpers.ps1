@@ -76,7 +76,7 @@ function Write-HermesHost {
         }
         $PSBoundParameters['Object'] = $clean
     }
-    if (-not [string]::IsNullOrEmpty($env:NO_COLOR)) {
+    if ((-not [string]::IsNullOrEmpty($env:NO_COLOR)) -or (Test-HermesPlainText)) {
         $null = $PSBoundParameters.Remove('ForegroundColor')
         $null = $PSBoundParameters.Remove('BackgroundColor')
     }
@@ -197,7 +197,7 @@ function Write-HermesSegment {
 # The output state in one place: the handler (Register-ConsoleOutputHandler) and its quiet mode; Paused while a list
 # is redrawn in place (Read-ConsoleSelection: the handler gets the answer, not every redraw); a status line on
 # screen (Write-ConsoleStatusLine); and the capture to a file (Start-ConsoleCapture).
-$script:HermesOutput = @{ Handler = $null; Quiet = $false; Paused = $false; StatusLineActive = $false; Capture = $null }
+$script:HermesOutput = @{ Handler = $null; Quiet = $false; Paused = $false; StatusLineActive = $false; Capture = $null; Plain = $false }
 # Tests set these to decide whether true color and live output are available.
 $script:HermesTrueColorOverride = $null
 $script:HermesLiveOverride = $null
@@ -226,6 +226,7 @@ function Test-HermesTrueColor {
     [OutputType([bool])]
     param()
 
+    if (Test-HermesPlainText) { return $false }
     if ($null -ne $script:HermesTrueColorOverride) { return [bool]$script:HermesTrueColorOverride }
     if ([Console]::IsOutputRedirected) { return $false }
     try { return [bool]$Host.UI.SupportsVirtualTerminal } catch { return $false }
@@ -269,21 +270,38 @@ function Test-HermesLiveOutput {
     param()
 
     if ($script:HermesOutput.Capture) { return $false }
+    if (Test-HermesPlainText) { return $false }
     if ($null -ne $script:HermesLiveOverride) { return [bool]$script:HermesLiveOverride }
     if ($script:HermesOutput.Quiet) { return $false }
     try { return -not [Console]::IsOutputRedirected } catch { return $false }
 }
 
-function Test-NoColor {
+function Test-HermesPlainText {
     <#
     .SYNOPSIS
-        True when the NO_COLOR environment variable asks for output without colors.
+        True when the screen output is plain text: no colors, no escape sequences, nothing redrawn in place.
+    .DESCRIPTION
+        Set with Set-ConsoleTextMode, or for the whole process with the HERMESCONSOLEUI_PLAIN environment variable
+        (1, true or yes). The text that output handlers and captures receive keeps its colors.
     #>
     [CmdletBinding()]
     [OutputType([bool])]
     param()
 
-    return -not [string]::IsNullOrEmpty($env:NO_COLOR)
+    if ($script:HermesOutput.Plain) { return $true }
+    return ($env:HERMESCONSOLEUI_PLAIN -match '^(1|true|yes)$')
+}
+
+function Test-NoColor {
+    <#
+    .SYNOPSIS
+        True when the NO_COLOR environment variable asks for output without colors, or the output is plain text.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param()
+
+    return ((-not [string]::IsNullOrEmpty($env:NO_COLOR)) -or (Test-HermesPlainText))
 }
 
 # Interactive selection reads keys through this script block and asks Test-InteractiveConsole
@@ -431,24 +449,6 @@ function Get-CenteredText {
     return "$padding$cleanText"
 }
 
-function Test-EmojiSupport {
-    <#
-    .SYNOPSIS
-        Tests whether the current console is likely to display emoji characters.
-    #>
-    [CmdletBinding()]
-    [OutputType([bool])]
-    param()
-
-    try {
-        if ($PSVersionTable.PSVersion.Major -ge 6) { return $true }
-        return ([Console]::OutputEncoding.CodePage -eq 65001)
-    }
-    catch {
-        return $false
-    }
-}
-
 function Merge-LayoutColumn {
     <#
     .SYNOPSIS
@@ -505,22 +505,13 @@ function Get-ComponentIcon {
         [string]$ComponentType
     )
 
-    # Safe icons that render in every console font (Unicode BMP).
-    $safeIcons = @{
-        Metadata = [string][char]0x2699    # gear
-        Summary  = [string][char]0x25A3    # square
-        Success  = [string][char]0x221A    # check root
-        Warning  = [string][char]0x26A0    # warning sign
-        Error    = [string][char]0x2715    # multiplication x
-        Info     = '[i]'
-    }
-
-    if (-not (Test-EmojiSupport)) { return $safeIcons[$ComponentType] }
-
+    # PowerShell 7 writes UTF-8 to the console, so the emoji are always shown.
     switch ($ComponentType) {
         'Summary' { return [System.Char]::ConvertFromUtf32(0x1F4CA) }   # bar chart
         'Success' { return [string][char]0x2714 }                       # heavy check
         'Error'   { return [string][char]0x2716 }                       # heavy x
-        default   { return $safeIcons[$ComponentType] }
+        'Metadata' { return [string][char]0x2699 }                      # gear
+        'Warning' { return [string][char]0x26A0 }                       # warning sign
+        'Info'    { return '[i]' }
     }
 }

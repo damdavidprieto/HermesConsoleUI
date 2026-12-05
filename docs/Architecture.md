@@ -61,8 +61,7 @@ is rewritten in place.
 
 `config/ui_config.json` is merged over the built-in settings in `src/Core/Config.ps1`
 (`$script:DefaultConfig`), so a file only needs what it changes. Both contain only settings the module
-reads: the themes (`ColorScheme`, `ActiveTheme`), the status icons of `Get-UIIcon` and
-`Components.Table.MaxColumnWidth`. A setting that nothing reads misleads whoever edits the file: add a
+reads: the themes (`ColorScheme`, `ActiveTheme`) and `Components.Table.MaxColumnWidth`. A setting that nothing reads misleads whoever edits the file: add a
 setting together with the code that reads it.
 
 ## Adding a component
@@ -90,9 +89,9 @@ setting together with the code that reads it.
 
 ## Encoding
 
-Windows PowerShell 5.1 reads files without a byte order mark as ANSI. Source files that contain
+Windows editors read files without a byte order mark as ANSI. Source files that contain
 non-ASCII characters are saved as UTF-8 with BOM, and the JSON files are read with
-`-Encoding UTF8`. The QA tests check both.
+`-Encoding UTF8`. The tests check both.
 
 ## Package
 

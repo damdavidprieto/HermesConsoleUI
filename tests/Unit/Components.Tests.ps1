@@ -2,7 +2,7 @@
     # The tests check colors: NO_COLOR set on this computer would drop them (it is restored afterwards).
     $script:savedNoColorAll = $env:NO_COLOR
     $env:NO_COLOR = $null
-    $manifestPath = Join-Path $PSScriptRoot '..\..\HermesConsoleUI.psd1'
+    $manifestPath = Join-Path $PSScriptRoot '../../HermesConsoleUI.psd1'
     Get-Module HermesConsoleUI | Remove-Module -Force
     Import-Module $manifestPath -Force
 
@@ -22,7 +22,7 @@ AfterAll {
     Get-Module HermesConsoleUI | Remove-Module -Force
 }
 
-Describe 'Themes' {
+Describe 'Themes' -Tag 'CrossPlatform' {
     AfterEach {
         Set-ConsoleTheme -ThemeName Default
     }
@@ -30,11 +30,6 @@ Describe 'Themes' {
     It 'lists the themes from the configuration file' {
         Get-AvailableTheme | Should -Contain 'Cyberpunk'
         Get-AvailableTheme | Should -Contain 'Monochrome'
-    }
-
-    It 'keeps the old plural names as aliases' {
-        (Get-Command Get-AvailableThemes).ResolvedCommandName | Should -Be 'Get-AvailableTheme'
-        (Get-Command Get-AvailableLocales).ResolvedCommandName | Should -Be 'Get-AvailableLocale'
     }
 
     It 'changes the default color of the components' {
@@ -66,8 +61,9 @@ Describe 'Themes' {
     }
 
     It 'supports -WhatIf' {
+        $before = Get-UIColor -ColorType Primary
         Set-ConsoleTheme -ThemeName Classic -WhatIf
-        Get-ConsoleTheme | Should -Be 'Default'
+        Get-UIColor -ColorType Primary | Should -Be $before
     }
 
     It 'builds a custom theme from the colors given and the Default theme' {
@@ -77,14 +73,16 @@ Describe 'Themes' {
     }
 }
 
-Describe 'Localization' {
+Describe 'Localization' -Tag 'CrossPlatform' {
     AfterEach {
         Set-UILocale -Locale en-US
     }
 
     It 'loads en-US, es-ES and fr-FR' {
-        Get-AvailableLocale | Should -Contain 'es-ES'
-        Get-AvailableLocale | Should -Contain 'fr-FR'
+        foreach ($locale in 'en-US', 'es-ES', 'fr-FR') {
+            Set-UILocale -Locale $locale
+            Get-UILocale | Should -Be $locale
+        }
     }
 
     It 'reads accented text correctly (UTF-8 locale files)' {
@@ -123,7 +121,7 @@ Describe 'Localization' {
     }
 }
 
-Describe 'Text components' {
+Describe 'Text components' -Tag 'CrossPlatform' {
     BeforeEach { Start-HostCapture }
 
     It 'Write-ConsoleTitle keeps accented characters' {
@@ -159,7 +157,7 @@ Describe 'Text components' {
     }
 }
 
-Describe 'Visual components' {
+Describe 'Visual components' -Tag 'CrossPlatform' {
     BeforeEach { Start-HostCapture }
 
     It 'Show-ConsoleList numbers items and returns lines' {
@@ -210,7 +208,7 @@ Describe 'Visual components' {
     }
 }
 
-Describe 'Write-ConsoleTable' {
+Describe 'Write-ConsoleTable' -Tag 'CrossPlatform' {
     BeforeEach { Start-HostCapture }
 
     It 'creates columns from the properties when -Columns is omitted' {
@@ -238,7 +236,7 @@ Describe 'Write-ConsoleTable' {
     }
 }
 
-Describe 'Menus' {
+Describe 'Menus' -Tag 'CrossPlatform' {
     BeforeEach { Start-HostCapture }
 
     It 'Show-ConsoleMenu numbers only selectable options' {
@@ -258,23 +256,9 @@ Describe 'Menus' {
         }
     }
 
-    It 'Invoke-ConsoleMenu runs the selected action, skipping headers, then exits on 0' {
-        $script:answers = [System.Collections.Generic.Queue[string]]::new([string[]]@('2', '', '0'))
-        Mock -ModuleName HermesConsoleUI Read-Host { $script:answers.Dequeue() }
-        Mock -ModuleName HermesConsoleUI Clear-Host { }
-        $script:ran = @()
-
-        Invoke-ConsoleMenu -Title 'Menu' -MenuItems @(
-            @{ Label = '[Section]' }
-            @{ Label = 'First'; Action = { $script:ran += 'first' } }
-            @{ Label = 'Second'; Action = { $script:ran += 'second' } }
-        )
-
-        $script:ran | Should -Be @('second')
-    }
 }
 
-Describe 'Layout' {
+Describe 'Layout' -Tag 'CrossPlatform' {
     BeforeEach { Start-HostCapture }
 
     It 'draws columns side by side' {
@@ -295,7 +279,7 @@ Describe 'Layout' {
     }
 }
 
-Describe 'Progress and prompts' {
+Describe 'Progress and prompts' -Tag 'CrossPlatform', 'Slow' {
     BeforeEach { Start-HostCapture }
 
     It 'Show-ConsoleProgress draws the filled part' {
@@ -372,7 +356,7 @@ Describe 'Progress and prompts' {
     }
 }
 
-Describe 'Parameters used by existing scripts' {
+Describe 'Parameters used by existing scripts' -Tag 'CrossPlatform' {
     # Cassiel, the main consumer of this module, calls these forms.
     BeforeEach { Start-HostCapture }
 

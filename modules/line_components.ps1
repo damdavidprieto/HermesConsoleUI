@@ -1,4 +1,4 @@
-﻿# HermesConsoleUI - line components (2.8.0).
+﻿# HermesConsoleUI - line components.
 #
 # Lines made of segments with their own color and width, named styles for values (states, levels,
 # percentages), application layout settings, key-value lists, grids, captures to a file, waiting for Enter
@@ -882,6 +882,41 @@ function Start-ConsoleCapture {
     $script:HermesOutput.Capture = @{ Path = $full; Line = [System.Text.StringBuilder]::new(); Encoding = $encoding }
 }
 
+function Set-ConsoleTextMode {
+    <#
+    .SYNOPSIS
+        Switches the screen output to plain text, or back to colors, for the rest of the session.
+
+    .DESCRIPTION
+        In plain text the screen output has no colors and no escape sequences, and nothing is redrawn in place: a
+        status line, the spinner and the clearing of the screen write plain lines instead. Use it when the output
+        goes to a transcript or a log, where escape sequences would be recorded as text. The arrow-key menus keep
+        working. The colors that output handlers and captures receive are data, and they are kept.
+
+        The environment variable HERMESCONSOLEUI_PLAIN set to 1, true or yes turns plain text on for the whole
+        process, including the processes it starts, such as an elevated copy of a script.
+
+    .PARAMETER Mode
+        Plain (the default) or Colored.
+
+    .EXAMPLE
+        Set-ConsoleTextMode -Mode Plain
+        Start-Transcript -Path $log
+        Write-ConsoleText '{Green}Compliant{/} Firewall rule'
+        Stop-Transcript
+
+        The transcript holds the words, without escape sequences.
+    #>
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Low')]
+    param(
+        [ValidateSet('Plain', 'Colored')]
+        [string]$Mode = 'Plain'
+    )
+
+    if (-not $PSCmdlet.ShouldProcess('HermesConsoleUI output', "Set the text mode to $Mode")) { return }
+    $script:HermesOutput.Plain = ($Mode -eq 'Plain')
+}
+
 function Stop-ConsoleCapture {
     <#
     .SYNOPSIS
@@ -939,15 +974,64 @@ function Read-HermesHost {
 function Read-HermesKey {
     <#
     .SYNOPSIS
-        The next key: simulated while Enable-ConsoleSimulation is on (Escape when they run out), otherwise
-        from $script:HermesReadKey (the console).
+        The next key: simulated while Enable-ConsoleSimulation is on, otherwise from the console.
+    .DESCRIPTION
+        With -TimeoutSeconds it waits at most that long and returns $null when the time runs out. When the simulated
+        keys run out, Escape is returned, or $null with -TimeoutSeconds.
     #>
+    [CmdletBinding()]
+    [OutputType([System.ConsoleKeyInfo])]
+    param([double]$TimeoutSeconds = 0)
+
     if ($script:HermesSimulation) {
         $queue = $script:HermesSimulation.Keys
         if ($queue.Count) { return $queue.Dequeue() }
+        if ($TimeoutSeconds -gt 0) { return $null }
         return [System.ConsoleKeyInfo]::new([char]27, [System.ConsoleKey]::Escape, $false, $false, $false)
     }
+    if ($TimeoutSeconds -gt 0) {
+        $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+        while (-not [Console]::KeyAvailable) {
+            if ([DateTime]::UtcNow -ge $deadline) { return $null }
+            Start-Sleep -Milliseconds 50
+        }
+    }
     return (& $script:HermesReadKey)
+}
+
+function Read-HermesLine {
+    <#
+    .SYNOPSIS
+        Reads one line from the user, with an optional time limit.
+    .DESCRIPTION
+        Without -TimeoutSeconds, or without an interactive console, it is Read-Host (or the next simulated answer).
+        In an interactive console the line is typed here, and $null comes back when the time runs out before Enter.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([string]$Prompt, [double]$TimeoutSeconds = 0)
+
+    if ($TimeoutSeconds -le 0 -or $script:HermesSimulation -or -not (Test-InteractiveConsole)) {
+        if ($Prompt) { return (Read-HermesHost -Prompt $Prompt) }
+        return (Read-HermesHost)
+    }
+    if ($Prompt) { Write-HermesHost $Prompt -NoNewline }
+    $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    $typed = [System.Text.StringBuilder]::new()
+    while ($true) {
+        $remaining = ($deadline - [DateTime]::UtcNow).TotalSeconds
+        $key = if ($remaining -gt 0) { Read-HermesKey -TimeoutSeconds $remaining } else { $null }
+        if ($null -eq $key) { Write-HermesHost ''; return $null }
+        if ($key.Key -eq [System.ConsoleKey]::Enter) { Write-HermesHost ''; return $typed.ToString() }
+        if ($key.Key -eq [System.ConsoleKey]::Backspace) {
+            if ($typed.Length) { $typed.Length = $typed.Length - 1 }
+            continue
+        }
+        if (-not [char]::IsControl($key.KeyChar)) {
+            $null = $typed.Append($key.KeyChar)
+            Write-HermesHost ([string]$key.KeyChar) -NoNewline
+        }
+    }
 }
 
 function ConvertTo-HermesKey {
@@ -1149,8 +1233,6 @@ function Enable-ConsoleHostRedirect {
             $ForegroundColor,
             $BackgroundColor
         )
-        # Windows PowerShell 5.1 passes Write-Host 'a', 'b' as one array argument; PowerShell 7 as two.
-        if ($null -ne $Object -and $Object.Count -eq 1 -and $Object[0] -is [array]) { $PSBoundParameters['Object'] = [object[]]$Object[0] }
         Write-HermesHost @PSBoundParameters
     }
     # An unbound script block runs in the caller's session state; one written here would run in this module's.

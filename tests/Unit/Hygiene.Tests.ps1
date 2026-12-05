@@ -1,13 +1,12 @@
-﻿# Repository hygiene (2.10.0): the runtime files start with a UTF-8 byte order mark, which Windows PowerShell 5.1
-# needs to read them as UTF-8; the module names no application that uses it; docs/API.md lists every exported command.
+﻿# Repository hygiene: the runtime files start with a UTF-8 byte order mark, which Windows editors need to read as UTF-8; the module names no application that uses it; docs/API.md lists every exported command.
 
 BeforeAll {
-    $script:root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+    $script:root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
     $script:runtime = @(Get-ChildItem -Path (Join-Path $script:root 'modules'), (Join-Path $script:root 'src') -Recurse -Filter *.ps1 -File) +
         @(Get-Item -LiteralPath (Join-Path $script:root 'HermesConsoleUI.psm1'), (Join-Path $script:root 'HermesConsoleUI.psd1'))
 }
 
-Describe 'Runtime files' {
+Describe 'Runtime files' -Tag 'CrossPlatform' {
     It 'start with a UTF-8 byte order mark' {
         $missing = foreach ($file in $script:runtime) {
             $bytes = [System.IO.File]::ReadAllBytes($file.FullName)
@@ -23,10 +22,10 @@ Describe 'Runtime files' {
     }
 }
 
-Describe 'Public API documentation' {
+Describe 'Public API documentation' -Tag 'CrossPlatform' {
     It 'lists every exported command and alias in docs/API.md' {
         $manifest = Import-PowerShellDataFile -Path (Join-Path $script:root 'HermesConsoleUI.psd1')
-        $api = Get-Content -LiteralPath (Join-Path $script:root 'docs\API.md') -Raw
+        $api = Get-Content -LiteralPath (Join-Path $script:root 'docs/API.md') -Raw
         $names = @($manifest.FunctionsToExport) + @($manifest.AliasesToExport)
         $missing = @($names | Where-Object { $api -notmatch [regex]::Escape("``$_``") })
         $missing | Should -BeNullOrEmpty

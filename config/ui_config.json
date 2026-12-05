@@ -44,14 +44,6 @@
         },
         "ActiveTheme": "Default",
         "Components": {
-            "Status": {
-                "Icons": {
-                    "Success": "[+]",
-                    "Warning": "[!]",
-                    "Error": "[x]",
-                    "Info": "[*]"
-                }
-            },
             "Table": {
                 "MaxColumnWidth": 80
             }

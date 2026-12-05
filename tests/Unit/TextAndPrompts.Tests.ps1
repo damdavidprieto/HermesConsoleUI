@@ -5,7 +5,7 @@ BeforeAll {
     $script:savedNoColorAll = $env:NO_COLOR
     $env:NO_COLOR = $null
     Get-Module HermesConsoleUI | Remove-Module -Force
-    Import-Module (Join-Path $PSScriptRoot '..\..\HermesConsoleUI.psd1') -Force
+    Import-Module (Join-Path $PSScriptRoot '../../HermesConsoleUI.psd1') -Force
 
     function Start-HostCapture {
         $script:hostOutput = [System.Collections.Generic.List[object]]::new()
@@ -52,7 +52,7 @@ AfterAll {
     $env:NO_COLOR = $script:savedNoColorAll
 }
 
-Describe 'Measure-ConsoleText and Format-ConsoleText' {
+Describe 'Measure-ConsoleText and Format-ConsoleText' -Tag 'CrossPlatform' {
     It 'counts <Case> as <Width> columns' -TestCases @(
         @{ Case = 'plain text'; Text = 'Firewall'; Width = 8 }
         @{ Case = 'accents'; Text = 'Configuraci' + [char]0x00F3 + 'n'; Width = 13 }
@@ -87,7 +87,7 @@ Describe 'Measure-ConsoleText and Format-ConsoleText' {
     }
 }
 
-Describe 'Write-ConsoleText -Wrap' {
+Describe 'Write-ConsoleText -Wrap' -Tag 'CrossPlatform' {
     BeforeEach { Start-HostCapture; Start-HandlerCapture }
     AfterEach { Unregister-ConsoleOutputHandler -Confirm:$false }
 
@@ -107,7 +107,7 @@ Describe 'Write-ConsoleText -Wrap' {
     }
 }
 
-Describe 'Exact colors' {
+Describe 'Exact colors' -Tag 'CrossPlatform' {
     BeforeEach { Start-HostCapture }
     AfterEach { InModuleScope HermesConsoleUI { $script:HermesTrueColorOverride = $null } }
 
@@ -126,7 +126,7 @@ Describe 'Exact colors' {
     }
 }
 
-Describe 'Charts and tables' {
+Describe 'Charts and tables' -Tag 'CrossPlatform' {
     BeforeEach { Start-HostCapture }
 
     It 'Write-ConsoleChart picks the color of the highest threshold reached' {
@@ -146,7 +146,7 @@ Describe 'Charts and tables' {
     }
 }
 
-Describe 'Prompts in a capture' {
+Describe 'Prompts in a capture' -Tag 'CrossPlatform' {
     BeforeEach { Start-HostCapture; Start-HandlerCapture }
     AfterEach { Unregister-ConsoleOutputHandler -Confirm:$false }
 
@@ -177,7 +177,7 @@ Describe 'Prompts in a capture' {
     }
 }
 
-Describe 'Read-ConsoleChoice -Choices' {
+Describe 'Read-ConsoleChoice -Choices' -Tag 'CrossPlatform' {
     BeforeEach { Start-HostCapture; Set-UILocale -Locale en-US }
 
     It 'returns the choice as written, whatever the case' {
@@ -203,7 +203,7 @@ Describe 'Read-ConsoleChoice -Choices' {
     }
 }
 
-Describe 'Read-ConsoleMenu' {
+Describe 'Read-ConsoleMenu' -Tag 'CrossPlatform' {
     BeforeEach { Start-HostCapture; Set-UILocale -Locale en-US }
     AfterEach { InModuleScope HermesConsoleUI { $script:HermesInteractiveOverride = $null } }
 
@@ -235,7 +235,7 @@ Describe 'Read-ConsoleMenu' {
     }
 }
 
-Describe 'Read-ConsoleSelection -Filter' {
+Describe 'Read-ConsoleSelection -Filter' -Tag 'CrossPlatform' {
     BeforeEach { Start-HostCapture }
     AfterEach { InModuleScope HermesConsoleUI { $script:HermesInteractiveOverride = $null } }
 
@@ -258,7 +258,7 @@ Describe 'Read-ConsoleSelection -Filter' {
     }
 }
 
-Describe 'Status line and clearing the screen' {
+Describe 'Status line and clearing the screen' -Tag 'CrossPlatform' {
     BeforeEach { Start-HostCapture }
     AfterEach { InModuleScope HermesConsoleUI { $script:HermesLiveOverride = $null; $script:HermesOutput.StatusLineActive = $false } }
 

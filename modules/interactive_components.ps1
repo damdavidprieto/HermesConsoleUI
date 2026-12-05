@@ -15,7 +15,7 @@ function Show-ConsoleMenu {
         lines starting with "[" are section headers. An option can start with a color name
         in braces, such as "{Red}Delete everything", to be shown in that color.
         Use Read-ConsoleChoice to read the user's selection, or -ReturnIndex to show the menu
-        and read the selection in one call. Invoke-ConsoleMenu also runs the selected action.
+        and read the selection in one call.
         Set $env:HERMESCONSOLEUI_NOCLEAR to 1 to keep earlier output on screen in every menu.
 
     .PARAMETER Title
@@ -54,7 +54,6 @@ function Show-ConsoleMenu {
 
         Shows three numbered options and a separator, then reads the user's choice.
     #>
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseCompatibleCommands', '', Justification = 'Clear-Host is a built-in function in Windows PowerShell 5.1; the profile only lists cmdlets.')]
     [CmdletBinding()]
     [OutputType([int])]
     param(
@@ -271,7 +270,8 @@ function Read-ConsoleWordChoice {
     param(
         [Parameter(Mandatory = $true)][string[]]$Choices,
         [string]$Prompt,
-        [string]$DefaultValue
+        [string]$DefaultValue,
+        [double]$TimeoutSeconds = 0
     )
 
     $default = $null
@@ -285,7 +285,8 @@ function Read-ConsoleWordChoice {
 
     while ($true) {
         Write-HermesHost $shown -NoNewline -ForegroundColor (Resolve-UIColor -Role Primary)
-        $raw = Read-HermesHost
+        $raw = Read-HermesLine -TimeoutSeconds $TimeoutSeconds
+        if ($null -eq $raw -and $TimeoutSeconds -gt 0) { return $null }
         if ($null -eq $raw -and (Test-HermesInputRedirected)) {
             Write-HermesHost ''
             if ($default) { return $default }
@@ -297,64 +298,6 @@ function Read-ConsoleWordChoice {
         foreach ($choice in $Choices) { if ($choice -ieq $val) { return $choice } }
         $message = try { $invalid -f $val, ($Choices -join ', ') } catch { "$val ?" }
         Write-HermesHost ('  [!] ' + $message) -ForegroundColor (Resolve-UIColor -Role Error)
-    }
-}
-
-function Invoke-ConsoleMenu {
-    <#
-    .SYNOPSIS
-        Shows a menu, runs the selected action and repeats until the user exits.
-
-    .DESCRIPTION
-        Each menu item is a hashtable with Label (the text shown) and, optionally, Action (a
-        script block to run when it is selected). After an action runs, the menu waits for
-        Enter and is shown again. Choosing 0 leaves the menu.
-        Actions run with your permissions; do not build them from untrusted input.
-
-    .PARAMETER Title
-        Title shown above the options.
-
-    .PARAMETER MenuItems
-        Items to show: hashtables with Label and Action.
-
-    .PARAMETER Footer
-        Optional text shown under the options.
-
-    .EXAMPLE
-        Invoke-ConsoleMenu -Title "Tools" -MenuItems @(
-            @{ Label = "Show date"; Action = { Get-Date } }
-            @{ Label = "Show disk space"; Action = { Get-PSDrive -PSProvider FileSystem | Format-Table } }
-        )
-
-        Shows the two options until the user chooses 0.
-    #>
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory = $true)]
-        [string]$Title,
-
-        [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
-        [object[]]$MenuItems,
-
-        [string]$Footer = ''
-    )
-
-    $pressEnter = Get-UIText -Key 'Menu.PressEnter' -Default 'Press Enter to continue...'
-    while ($true) {
-        $options = @($MenuItems | ForEach-Object { [string]$_.Label })
-        $count = Show-ConsoleMenu -Title $Title -Options $options -Footer $Footer
-        $choice = Read-ConsoleChoice -MaxChoice $count -AllowZero $true
-        if ($choice -eq 0) { break }
-
-        # Section headers and separators are not numbered, so map the choice to the Nth selectable item.
-        $selectable = @($MenuItems | Where-Object { [string]$_.Label -notmatch '^(---|\[)' })
-        $selectedItem = $selectable[$choice - 1]
-        if ($selectedItem.Action) { & $selectedItem.Action | Out-Host }
-
-        Write-HermesHost ''
-        Write-HermesHost ('  ' + $pressEnter) -ForegroundColor (Resolve-UIColor -Role Muted)
-        $null = Read-HermesHost
     }
 }
 
@@ -406,8 +349,8 @@ function Read-ConsoleMultiChoice {
     Send-HermesAnswer ('    > ' + [string]$val)
     if (-not $val) { return @() }
 
-    # Only 1..Count is valid. "0" used to select the last option (index -1), and a very
-    # long number threw. Each option is returned once, in the order the user typed it.
+    # Only 1..Count is valid: 0 would select the last option (index -1), and a very long number must
+    # not throw. Each option is returned once, in the order the user typed it.
     $results = [System.Collections.Generic.List[object]]::new()
     $seen = @{}
     foreach ($idx in $val.Split(',')) {
@@ -460,7 +403,8 @@ function Invoke-ConsoleSpinner {
 
     Write-HermesHost "$Message " -NoNewline
     $spinner = '|', '/', '-', '\'
-    $animate = -not [Console]::IsOutputRedirected
+    # Plain text has no backspaces either: the spinner then only waits and writes Done.
+    $animate = (-not [Console]::IsOutputRedirected) -and -not (Test-HermesPlainText)
     $drawn = $false
     $job = Start-Job -ScriptBlock $Action
     try {
@@ -482,45 +426,6 @@ function Invoke-ConsoleSpinner {
     finally {
         Remove-Job $job -Force -ErrorAction SilentlyContinue
     }
-}
-
-function Write-ConsoleProgress {
-    <#
-    .SYNOPSIS
-        Updates the PowerShell progress bar.
-
-    .DESCRIPTION
-        A short wrapper around Write-Progress for scripts that use HermesConsoleUI for all
-        their output. The bar is drawn by the host, at the top of the console window.
-        Use Show-ConsoleProgress for an inline text bar instead.
-
-    .PARAMETER Activity
-        Description of the activity.
-
-    .PARAMETER Percent
-        Percentage complete, from 0 to 100.
-
-    .PARAMETER Completed
-        Remove the progress bar.
-
-    .EXAMPLE
-        1..10 | ForEach-Object { Write-ConsoleProgress -Activity "Copying" -Percent ($_ * 10); Start-Sleep -Milliseconds 200 }
-        Write-ConsoleProgress -Activity "Copying" -Completed
-
-        Shows a progress bar that fills up, then removes it.
-    #>
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory = $true)]
-        [string]$Activity,
-
-        [ValidateRange(0, 100)]
-        [int]$Percent = 0,
-
-        [switch]$Completed
-    )
-
-    Write-Progress -Activity $Activity -PercentComplete $Percent -Completed:$Completed
 }
 
 function Show-ConsoleProgress {
@@ -703,6 +608,10 @@ function Read-ConsoleConfirmation {
     .PARAMETER Default
         Answer used when the user just presses Enter.
 
+    .PARAMETER TimeoutSeconds
+        Give up waiting after this many seconds in an interactive console; the default answer is returned then
+        (false without a default). 0 (the default) waits for ever.
+
     .EXAMPLE
         if (Read-ConsoleConfirmation -Message "Delete the temporary files?") { Remove-Item $env:TEMP\myapp -Recurse }
 
@@ -715,7 +624,10 @@ function Read-ConsoleConfirmation {
         [Alias('Prompt')]
         [string]$Message,
 
-        [bool]$Default
+        [bool]$Default,
+
+        [ValidateRange(0, 86400)]
+        [double]$TimeoutSeconds = 0
     )
 
     $hint = Get-UIText -Key 'Confirmation.Prompt' -Default '(Y/N)'
@@ -726,7 +638,7 @@ function Read-ConsoleConfirmation {
         $hint = if ($Default) { "($($matches[1].ToUpperInvariant())/$($matches[2].ToLowerInvariant()))" } else { "($($matches[1].ToLowerInvariant())/$($matches[2].ToUpperInvariant()))" }
     }
 
-    $raw = "$(Read-HermesHost -Prompt "$Message $hint")".Trim()
+    $raw = "$(Read-HermesLine -Prompt "$Message $hint" -TimeoutSeconds $TimeoutSeconds)".Trim()
     $response = $raw.ToLowerInvariant()
     $result = if ($response.Length -eq 0) { $hasDefault -and $Default } else { $yes -contains $response.Substring(0, 1) }
     # A capture keeps the question with its answer: what was typed, or the default letter for Enter.
@@ -764,38 +676,6 @@ function Read-ConsolePassword {
     # A capture shows that something was typed, never what or how long.
     Send-HermesAnswer ("${Prompt}: " + $(if ($secure -and $secure.Length) { '********' } else { '' }))
     return $secure
-}
-
-function Show-ConsoleNotification {
-    <#
-    .SYNOPSIS
-        Displays a one-line notification such as "[Warning] Disk almost full".
-
-    .DESCRIPTION
-        Writes the message prefixed with its type in brackets, in the theme color for that
-        type. Use it for short messages that should stand out from normal output.
-
-    .PARAMETER Message
-        The notification text.
-
-    .PARAMETER Type
-        Info (the default), Success, Warning or Error.
-
-    .EXAMPLE
-        Show-ConsoleNotification -Message "New version available" -Type Info
-
-        Displays "[Info] New version available".
-    #>
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory = $true)]
-        [string]$Message,
-
-        [ValidateSet('Info', 'Success', 'Warning', 'Error')]
-        [string]$Type = 'Info'
-    )
-
-    Write-HermesHost "[$Type] $Message" -ForegroundColor (Resolve-UIColor -Role $Type)
 }
 
 function Read-ConsoleSelection {
@@ -936,7 +816,8 @@ function Read-ConsoleSelectionKey {
         [int]$Default = 0,
         [int]$PageSize = 10,
         [switch]$Filter,
-        [string[]]$ItemColors
+        [string[]]$ItemColors,
+        [double]$TimeoutSeconds = 0
     )
 
     $view = Get-ConsoleSelectionView -Labels $Labels -Default $Default -PageSize $PageSize -Multiple:$Multiple -Filter:$Filter -ItemColors $ItemColors
@@ -944,7 +825,10 @@ function Read-ConsoleSelectionKey {
     try {
         Write-ConsoleSelectionView -View $view
         while ($true) {
-            $step = Invoke-ConsoleSelectionKey -View $view -Key (Read-HermesKey)
+            $key = Read-HermesKey -TimeoutSeconds $TimeoutSeconds
+            # The time ran out: the same as Escape.
+            if ($null -eq $key) { return $null }
+            $step = Invoke-ConsoleSelectionKey -View $view -Key $key
             if ($step.Done) {
                 # A cancelled list returns $null; the comma keeps a list of indexes from being unrolled.
                 if ($null -eq $step.Result) { return $null }
@@ -1216,6 +1100,10 @@ function Read-ConsoleMenu {
     .PARAMETER Filter
         In the interactive list, typing filters the options instead of jumping to them.
 
+    .PARAMETER TimeoutSeconds
+        Give up waiting after this many seconds in an interactive console. The menu then returns -Cancel (or $null),
+        as Escape does. 0 (the default) waits for ever.
+
     .EXAMPLE
         $action = Read-ConsoleMenu -Title 'Tasks' -Recommended 'a' -Default 'q' -Cancel 'q' -Items ([ordered]@{
             a = 'Audit', 'Check every rule'
@@ -1245,7 +1133,10 @@ function Read-ConsoleMenu {
         [ValidateRange(3, 100)]
         [int]$PageSize = 20,
 
-        [switch]$Filter
+        [switch]$Filter,
+
+        [ValidateRange(0, 86400)]
+        [double]$TimeoutSeconds = 0
     )
 
     if ($Items.Count -eq 0) { throw [System.ArgumentException]::new('-Items has no options.', 'Items') }
@@ -1263,7 +1154,7 @@ function Read-ConsoleMenu {
     if ($Title) { Write-HermesHost ('  ' + $Title) -ForegroundColor (Resolve-UIColor -Role Primary) }
 
     if (Test-InteractiveConsole) {
-        $picked = Read-ConsoleMenuPick -Entries $entries -Keys $keys -DefaultKey $defaultKey -Heads $heads -HeadWidth $headWidth -Marker $marker -Recommended $Recommended -PageSize $PageSize -Filter:$Filter
+        $picked = Read-ConsoleMenuPick -Entries $entries -Keys $keys -DefaultKey $defaultKey -Heads $heads -HeadWidth $headWidth -Marker $marker -Recommended $Recommended -PageSize $PageSize -Filter:$Filter -TimeoutSeconds $TimeoutSeconds
         if ($null -eq $picked) {
             Send-HermesAnswer ('  > ' + (Get-UIText -Key 'Selection.Cancelled' -Default '(cancelled)'))
             if ($PSBoundParameters.ContainsKey('Cancel')) { return $Cancel }
@@ -1275,6 +1166,14 @@ function Read-ConsoleMenu {
     }
 
     Write-ConsoleMenuList -Entries $entries -KeyWidth $keyWidth -HeadWidth $headWidth -Marker $marker -Recommended $Recommended
+    if ($TimeoutSeconds -gt 0) {
+        # With a time limit the answer is read here, so that running out of time cancels the menu, as Escape does.
+        $answer = Read-ConsoleWordChoice -Choices $keys -DefaultValue $defaultKey -Prompt $Prompt -TimeoutSeconds $TimeoutSeconds
+        if ($null -ne $answer) { return $answer }
+        Send-HermesAnswer ('  > ' + (Get-UIText -Key 'Selection.Cancelled' -Default '(cancelled)'))
+        if ($PSBoundParameters.ContainsKey('Cancel')) { return $Cancel }
+        return $null
+    }
     $choice = @{ Choices = $keys; DefaultValue = $defaultKey }
     if ($Prompt) { $choice.Prompt = $Prompt }
     return (Read-ConsoleChoice @choice)
@@ -1317,7 +1216,8 @@ function Read-ConsoleMenuPick {
         [string]$Marker,
         [string]$Recommended,
         [int]$PageSize,
-        [switch]$Filter
+        [switch]$Filter,
+        [double]$TimeoutSeconds = 0
     )
 
     $primary = Resolve-UIColor -Role Primary
@@ -1329,7 +1229,7 @@ function Read-ConsoleMenuPick {
         })
     $itemColors = @(foreach ($entry in $Entries) { if ($entry.Key -eq $Recommended) { $primary } elseif ($entry.Color) { $entry.Color } else { '' } })
     $script:HermesOutput.Paused = $true
-    try { $result = Read-ConsoleSelectionKey -Labels $lines -Default ([array]::IndexOf($Keys, $DefaultKey)) -PageSize ([Math]::Min($PageSize, $Entries.Count)) -Filter:$Filter -ItemColors $itemColors }
+    try { $result = Read-ConsoleSelectionKey -Labels $lines -Default ([array]::IndexOf($Keys, $DefaultKey)) -PageSize ([Math]::Min($PageSize, $Entries.Count)) -Filter:$Filter -ItemColors $itemColors -TimeoutSeconds $TimeoutSeconds }
     finally { $script:HermesOutput.Paused = $false }
     if ($null -eq $result) { return $null }
     return [int]$result[0]

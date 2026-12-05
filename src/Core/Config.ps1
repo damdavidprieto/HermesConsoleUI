@@ -24,15 +24,6 @@ $script:DefaultConfig = @{
             }
         }
         Components = @{
-            # Returned by Get-UIIcon.
-            Status = @{
-                Icons = @{
-                    Success = '[+]'
-                    Warning = '[!]'
-                    Error = '[x]'
-                    Info = '[*]'
-                }
-            }
             # Widest a table column grows on its own (Write-ConsoleTable).
             Table = @{
                 MaxColumnWidth = 80
@@ -95,7 +86,7 @@ function Initialize-UIConfig {
     # Load configuration
     if (Test-Path $ConfigPath) {
         try {
-            # -Encoding UTF8: Windows PowerShell 5.1 reads files without a BOM as ANSI otherwise.
+            # -Encoding UTF8: the file is read as UTF-8 whether or not it starts with a byte order mark.
             $configContent = Get-Content -LiteralPath $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
             # Convert PSCustomObject to hashtable for easier manipulation
             $loaded = ConvertTo-Hashtable -InputObject $configContent
@@ -251,43 +242,6 @@ function Get-UIColor {
     return 'White'
 }
 
-function Get-UIIcon {
-    <#
-    .SYNOPSIS
-        Gets an icon from the configuration.
-
-    .DESCRIPTION
-        Retrieves an icon string from the component configuration.
-
-    .PARAMETER IconType
-        The type of icon to retrieve (Success, Warning, Error, Info).
-
-    .EXAMPLE
-        Get-UIIcon -IconType "Success"
-
-        Returns "[+]".
-    #>
-    [CmdletBinding()]
-    [OutputType([string])]
-    param(
-        [Parameter(Mandatory=$true)]
-        [ValidateSet('Success', 'Warning', 'Error', 'Info')]
-        [string]$IconType
-    )
-
-    if (-not $script:UIConfig) {
-        Write-Warning "Configuration not initialized"
-        return '[*]'
-    }
-
-    $icons = $script:UIConfig.UILibrary.Components.Status.Icons
-    if ($icons -is [hashtable] -and $icons.ContainsKey($IconType)) {
-        return $icons[$IconType]
-    }
-
-    return '[*]'
-}
-
 function Set-ConsoleTheme {
     <#
     .SYNOPSIS
@@ -368,31 +322,6 @@ function Set-ConsoleTheme {
     Write-Verbose "Active theme changed to: $ThemeName"
 }
 
-function Get-ConsoleTheme {
-    <#
-    .SYNOPSIS
-        Gets the current active theme name.
-
-    .DESCRIPTION
-        Returns the name of the currently active theme.
-
-    .EXAMPLE
-        Get-ConsoleTheme
-
-        Returns "Default" (or current active theme).
-    #>
-    [CmdletBinding()]
-    [OutputType([string])]
-    param()
-
-    if (-not $script:UIConfig) {
-        Write-Warning "Configuration not initialized"
-        return $null
-    }
-
-    return $script:UIConfig.UILibrary.ActiveTheme
-}
-
 function Get-AvailableTheme {
     <#
     .SYNOPSIS
@@ -400,7 +329,7 @@ function Get-AvailableTheme {
 
     .DESCRIPTION
         Returns the names of the themes defined in the configuration, which can be passed
-        to Set-ConsoleTheme. The old name Get-AvailableThemes still works as an alias.
+        to Set-ConsoleTheme.
 
     .EXAMPLE
         Get-AvailableTheme
