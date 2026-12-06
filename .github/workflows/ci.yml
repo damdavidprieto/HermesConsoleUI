@@ -10,6 +10,9 @@ name: CI
 
 # Changes that only touch documentation or examples do not run the workflow. This is allowed because main does not
 # require these checks to merge; if that changes, remove paths-ignore so every PR gets its checks.
+#  - Push to main: Windows only, without the tests tagged Slow (they run on pull requests and in the nightly run).
+#  - Nightly (03:17 UTC): Windows only, with every test.
+#  - Pull request: the full matrix, every test, and the PowerShell 7.0 job, which must pass before a merge.
 on:
   push:
     branches: [ main ]
@@ -17,6 +20,8 @@ on:
   pull_request:
     branches: [ main ]
     paths-ignore: [ '**.md', 'docs/**', 'examples/**' ]
+  schedule:
+    - cron: '17 3 * * *'
   workflow_dispatch:
 
 permissions:
@@ -80,14 +85,25 @@ jobs:
           }
           Get-Module -ListAvailable -Name Pester, PSScriptAnalyzer | Format-Table Name, Version, ModuleBase
 
-      - name: Analyze, test and build (Windows)
-        if: runner.os == 'Windows'
+      - name: Analyze, test and build (Windows, push to main without Slow tests)
+        if: runner.os == 'Windows' && github.event_name == 'push'
         shell: pwsh
+        env:
+          FORBIDDEN_APP_NAMES: ${{ vars.FORBIDDEN_APP_NAMES }}
+        run: ./build.ps1 -ExcludeTag Slow -TestResultPath test-results/pester-windows.xml
+
+      - name: Analyze, test and build (Windows, pull request and nightly, every test)
+        if: runner.os == 'Windows' && github.event_name != 'push'
+        shell: pwsh
+        env:
+          FORBIDDEN_APP_NAMES: ${{ vars.FORBIDDEN_APP_NAMES }}
         run: ./build.ps1 -TestResultPath test-results/pester-windows.xml
 
       - name: Analyze, test and build (Linux and macOS)
         if: runner.os != 'Windows'
         shell: pwsh
+        env:
+          FORBIDDEN_APP_NAMES: ${{ vars.FORBIDDEN_APP_NAMES }}
         run: ./build.ps1 -TestTag CrossPlatform
 
       - name: Upload the package
@@ -173,3 +189,76 @@ jobs:
           $module = Get-Module $env:MODULE_NAME
           if (-not $module) { throw 'Module was not auto-loaded' }
           "Loaded $($module.Name) $($module.Version) with $($module.ExportedFunctions.Count) functions"
+
+  # The oldest PowerShell the module supports. Pull requests only; it must pass before a merge.
+  powershell-70:
+    name: PowerShell 7.0 on Windows (minimum version)
+    if: github.event_name == 'pull_request'
+    runs-on: windows-latest
+    # A hung runner fails here instead of running for GitHub's 6-hour default.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install the latest PowerShell 7.0.x
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $refs = gh api 'repos/PowerShell/PowerShell/git/matching-refs/tags/v7.0.' --jq '.[].ref'
+          $tags = @($refs | ForEach-Object { $_ -replace '^refs/tags/', '' } | Where-Object { $_ -match '^v7\.0\.\d+$' })
+          $tag = $tags | Sort-Object { [version]$_.TrimStart('v') } | Select-Object -Last 1
+          if (-not $tag) { throw 'No PowerShell 7.0.x release found' }
+          $version = $tag.TrimStart('v')
+          $zip = Join-Path $env:RUNNER_TEMP "pwsh-$version.zip"
+          $dir = Join-Path $env:RUNNER_TEMP "pwsh-$version"
+          Invoke-WebRequest -Uri "https://github.com/PowerShell/PowerShell/releases/download/$tag/PowerShell-$version-win-x64.zip" -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $dir -Force
+          $pwsh = Join-Path $dir 'pwsh.exe'
+          Add-Content -Path $env:GITHUB_ENV -Value "PWSH70=$pwsh"
+          & $pwsh -NoProfile -Command '$PSVersionTable.PSVersion'
+
+      - name: Cache the modules
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Documents/PowerShell/Modules/Pester
+            ~/Documents/PowerShell/Modules/PSScriptAnalyzer
+          key: pwsh7-${{ runner.os }}-pester-${{ env.PESTER_VERSION }}-psa-${{ env.PSSCRIPTANALYZER_VERSION }}
+
+      - name: Install the pinned modules with PowerShell 7.0
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pinned = @{ Pester = $env:PESTER_VERSION; PSScriptAnalyzer = $env:PSSCRIPTANALYZER_VERSION }
+          foreach ($name in $pinned.Keys) {
+              $script = "if (-not (Get-Module -ListAvailable -Name $name | Where-Object { `$_.Version -eq '$($pinned[$name])' })) { Install-Module -Name $name -RequiredVersion $($pinned[$name]) -Scope CurrentUser -Force -SkipPublisherCheck }"
+              & $env:PWSH70 -NoProfile -Command $script
+              if ($LASTEXITCODE -ne 0) { throw "Installing $name failed" }
+          }
+          & $env:PWSH70 -NoProfile -Command 'Get-Module -ListAvailable -Name Pester, PSScriptAnalyzer | Format-Table Name, Version'
+
+      - name: Analyze, test and build with PowerShell 7.0
+        shell: pwsh
+        env:
+          FORBIDDEN_APP_NAMES: ${{ vars.FORBIDDEN_APP_NAMES }}
+        run: |
+          & $env:PWSH70 -NoProfile -File ./build.ps1 -TestResultPath test-results/pester-pwsh70.xml
+          if ($LASTEXITCODE -ne 0) { throw "build.ps1 failed under PowerShell 7.0 (exit $LASTEXITCODE)" }
+
+      - name: Package check with PowerShell 7.0
+        shell: pwsh
+        run: |
+          $check = $env:PACKAGE_CHECK -replace '\./package/', './output/'
+          & $env:PWSH70 -NoProfile -Command $check
+          if ($LASTEXITCODE -ne 0) { throw "The package check failed under PowerShell 7.0 (exit $LASTEXITCODE)" }
+
+      - name: Upload the test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-pwsh70
+          path: test-results/
+          if-no-files-found: warn
+          retention-days: 7

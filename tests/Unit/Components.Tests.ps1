@@ -357,7 +357,7 @@ Describe 'Progress and prompts' -Tag 'CrossPlatform', 'Slow' {
 }
 
 Describe 'Parameters used by existing scripts' -Tag 'CrossPlatform' {
-    # Cassiel, the main consumer of this module, calls these forms.
+    # The application that uses this module calls these forms.
     BeforeEach { Start-HostCapture }
 
     It 'Show-ConsoleMenu -Header -ReturnIndex shows the header and returns the choice' {

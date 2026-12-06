@@ -1,4 +1,4 @@
-﻿# Changelog
+# Changelog
 
 All notable changes to HermesConsoleUI are documented in this file.
 
@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Repository layout and CI follow the common module standard: `examples/` has three minimal examples, `.github/` has the error, improvement, security and pull request templates, a Code of Conduct, contributing guide and a monthly grouped Dependabot update. `build.ps1` accepts `-ExcludeTag` and `-SkipBuild`. The manifest sets `RequireLicenseAcceptance = $false`.
-- The test runner reports the start-up time of Pester and PSScriptAnalyzer on its own, lists the ten slowest tests and fails when one test takes more than ten seconds. Push events to `main` run the Windows tests only; documentation-only changes do not start the workflow.
+- The test runner reports the start-up time of Pester and PSScriptAnalyzer on its own, lists the ten slowest tests and fails when one test takes more than ten seconds. Push events to `main` run the Windows tests only, without tests tagged `Slow`; documentation-only changes do not start the workflow. A nightly run (03:17 UTC) runs every test on Windows. Pull requests also run the tests and the package check on the oldest supported version, PowerShell 7.0, which must pass before a merge. The check that no forbidden name appears in the repository reads the repository variable `FORBIDDEN_APP_NAMES` (the test is skipped locally when it is not set).
 - The README has a download badge, a five-line example and a comparison table dated 2026-12-05.
 
 ## [3.2.2] - 2026-12-05
@@ -117,7 +117,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the console is as fast as before.
 
 ### Removed
-- `$Global:CassielDevMode` is no longer read. Applications that used it to keep earlier output on screen set
+- The global development-mode variable is no longer read. Applications that used it to keep earlier output on screen set
   `$env:HERMESCONSOLEUI_NOCLEAR = 1` instead; the module names no application.
 
 ### Compatibility
@@ -351,7 +351,7 @@ installs with `Install-Module` and loads automatically (issues #1 and #2).
 - `Set-ConsoleTheme` and `Set-UILocale` support `-WhatIf` and `-Confirm`.
 - Every exported function has complete help (`Get-Help <name> -Full`), with examples.
 - Clearing the screen in menus can be turned off with `$env:HERMESCONSOLEUI_NOCLEAR = 1`.
-  `$Global:CassielDevMode` still works for compatibility.
+  The global development-mode variable still works for compatibility.
 - `Write-ConsoleMetadata` uses "Configuration" as the default title (was "Configuracion").
 - New examples in `examples/` that run as part of the tests.
 - Build and CI follow the structure of the Sampler module template: `build.ps1`,
@@ -369,7 +369,7 @@ installs with `Install-Module` and loads automatically (issues #1 and #2).
 ## [2.1.0] - 2026-02-08
 
 ### Added
-- `-Header` and `-ReturnIndex` parameters on `Show-ConsoleMenu`, used by Cassiel.
+- `-Header` and `-ReturnIndex` parameters on `Show-ConsoleMenu`, used by a console application.
 - Layout components: `New-ConsoleLayout`, `New-ConsoleRow`, `New-ConsoleColumn`, `Write-ConsoleLayout`.
 
 ## [2.0.1] - 2026-01-15
@@ -381,7 +381,7 @@ installs with `Install-Module` and loads automatically (issues #1 and #2).
 ## [2.0.0] - 2026-01-14
 
 ### Changed
-- Renamed from CassielUI to PSConsoleUI (later HermesConsoleUI), and every `*-Cassiel*` function to
+- Renamed from an earlier name to PSConsoleUI (later HermesConsoleUI), and every function with the earlier name to
   `*-Console*`.
 
 ### Added
@@ -390,12 +390,12 @@ installs with `Install-Module` and loads automatically (issues #1 and #2).
 ## [1.1.0] - 2026-01-12
 
 ### Added
-- Logging, input validation, pagination and arrow-key menu helpers (CassielUI).
+- Logging, input validation, pagination and arrow-key menu helpers (from the earlier name).
 
 ## [1.0.0] - 2026-01-12
 
 ### Added
-- First version, as the Cassiel UI library.
+- First version, as the first version of this console library.
 
 [Unreleased]: https://github.com/damdavidprieto/HermesConsoleUI/compare/v2.4.0...HEAD
 [2.4.0]: https://github.com/damdavidprieto/HermesConsoleUI/releases/tag/v2.4.0

@@ -60,6 +60,7 @@ $runtimeItems = @(
     "$moduleName.psm1"
     'LICENSE'
     'README.md'
+    'en-US'
     'config'
     'src'
     'modules'
