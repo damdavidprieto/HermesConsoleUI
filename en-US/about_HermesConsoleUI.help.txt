@@ -1,0 +1,55 @@
+TOPIC
+    about_HermesConsoleUI
+
+SHORT DESCRIPTION
+    Console UI components for PowerShell 7: titles, status lines, tables, menus, prompts, charts and layouts.
+
+LONG DESCRIPTION
+    HermesConsoleUI writes readable output to the console and reads answers from it. It needs PowerShell 7.0 or
+    later on Windows, Linux or macOS and has no dependencies. It loads the first time one of its commands is used.
+
+    Every component follows the active color theme. An explicit -Color always wins. A color can be a console color
+    name, a theme role (Primary, Secondary, Success, Warning, Error, Info, Muted, Highlight), a registered style
+    (Ok, Info, Warning, Alert, Muted are built in) or #RRGGBB.
+
+    Text from your data is cleaned before it is written: terminal control sequences are removed, so a file name or a
+    log line cannot change the screen. NO_COLOR is honored (https://no-color.org).
+
+    Main groups of commands:
+
+      Text and lines      Write-ConsoleTitle, Write-ConsoleStatus, Write-ConsoleText, Write-ConsoleLine,
+                          Write-ConsoleKeyValue, Write-ConsoleTable, Write-ConsoleTree, Write-ConsoleChart
+      Panels and layout   Write-ConsolePanel, Write-ConsoleBox, New-ConsoleLayout, Write-ConsoleLayout, Write-ConsoleGrid
+      Input               Read-ConsoleInput, Read-ConsolePassword, Read-ConsoleConfirmation, Read-ConsoleChoice,
+                          Read-ConsoleMenu, Read-ConsoleSelection, Read-ConsoleMultiChoice, Show-ConsoleMenu
+      Steps and progress  Invoke-ConsoleWorkflow, Invoke-ConsoleSpinner, Show-ConsoleProgress, Write-ConsoleStatusLine
+      Themes and text     Set-ConsoleTheme, Get-AvailableTheme, Register-ConsoleStyle, Set-UILocale, Get-UIColor
+      Testing and output  Enable-ConsoleSimulation, Invoke-ConsoleSimulation, Start-ConsoleCapture,
+                          Register-ConsoleOutputHandler, Enable-ConsoleHostRedirect
+
+    Every command has full help with examples: Get-Help Write-ConsoleTable -Full. The complete list of commands and
+    their parameters is in docs/API.md of the repository.
+
+EXAMPLES
+    Write-ConsoleTitle -Title 'Deployment report'
+    Write-ConsoleStatus -Message 'Configuration loaded' -Type Success
+    Write-ConsoleText 'Deploy {Success}finished{/} in {Cyan}42 s{/}'
+
+    $choice = Show-ConsoleMenu -Title 'Main menu' -Options 'Audit', 'Repair' -ReturnIndex
+
+    Set-ConsoleTheme -ThemeName Cyberpunk
+
+    Invoke-ConsoleWorkflow -Title 'Set up' -Steps @(
+        @{ Name = 'Check'; Explain = 'Reads the configuration.'; Action = { Get-Content ./app.json } }
+    )
+
+    Enable-ConsoleSimulation
+    Invoke-ConsoleSimulation -Answers 'ok' { Read-ConsoleInput -Prompt 'Check' }
+
+KEYWORDS
+    console, UI, menu, table, theme, prompt, PowerShell 7
+
+SEE ALSO
+    Get-Help Write-ConsoleTable -Full
+    docs/Guide.md
+    docs/API.md

@@ -1,4 +1,6 @@
-﻿# Repository hygiene: the runtime files start with a UTF-8 byte order mark, which Windows editors need to read as UTF-8; the module names no application that uses it; docs/API.md lists every exported command.
+﻿# Repository hygiene: the runtime files start with a UTF-8 byte order mark, which Windows editors need to read as UTF-8; no
+# tracked file names an application that uses the module (the names come from the FORBIDDEN_APP_NAMES variable);
+# docs/API.md lists every exported command.
 
 BeforeAll {
     $script:root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
@@ -15,10 +17,25 @@ Describe 'Runtime files' -Tag 'CrossPlatform' {
         @($missing) | Should -BeNullOrEmpty
     }
 
-    It 'name no application that uses the module' {
-        $files = @($script:runtime) + @(Get-ChildItem -Path (Join-Path $script:root 'config') -Recurse -Filter *.json -File)
-        $hits = @($files | Select-String -Pattern 'cassiel' -CaseSensitive:$false)
-        $hits.Count | Should -Be 0
+    It 'name no application that uses the module, in any file of the repository' {
+        # The names are read from FORBIDDEN_APP_NAMES (comma-separated), so they are not written in the repository.
+        # CI sets it from the repository variable of the same name and fails without it. Locally the test is skipped.
+        $names = @($env:FORBIDDEN_APP_NAMES -split '[,;]' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+        if ($names.Count -eq 0) {
+            if ($env:CI -eq 'true') { throw 'FORBIDDEN_APP_NAMES is not set: define the repository variable FORBIDDEN_APP_NAMES.' }
+            Write-Warning 'FORBIDDEN_APP_NAMES is not set: the application name check is skipped locally.'
+            Set-ItResult -Skipped -Because 'FORBIDDEN_APP_NAMES is not set'
+            return
+        }
+        # Only the files git tracks: local, ignored files (notes, personal instructions) are not part of the repository.
+        # This file is excluded because it is the one that reads the names.
+        $tracked = @(git -C $script:root ls-files) | Where-Object { $_ -ne 'tests/Unit/Hygiene.Tests.ps1' }
+        $files = @($tracked | ForEach-Object { Get-Item -LiteralPath (Join-Path $script:root $_) })
+        $hits = foreach ($name in $names) {
+            $files | Select-String -Pattern $name -SimpleMatch -CaseSensitive:$false |
+                ForEach-Object { '{0}:{1}' -f $_.Path, $_.LineNumber }
+        }
+        @($hits) | Should -BeNullOrEmpty
     }
 }
 

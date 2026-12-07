@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/damdavidprieto/HermesConsoleUI/actions/workflows/ci.yml/badge.svg)](https://github.com/damdavidprieto/HermesConsoleUI/actions/workflows/ci.yml)
 [![PowerShell Gallery](https://img.shields.io/powershellgallery/v/HermesConsoleUI.svg)](https://www.powershellgallery.com/packages/HermesConsoleUI)
+[![Downloads](https://img.shields.io/powershellgallery/dt/HermesConsoleUI.svg)](https://www.powershellgallery.com/packages/HermesConsoleUI)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 Console UI components for PowerShell scripts: titles, status messages, tables, lists, trees,
@@ -25,6 +26,15 @@ Install-Module -Name HermesConsoleUI -Scope CurrentUser
 ```
 
 The module loads automatically the first time you call one of its commands.
+
+## In five lines
+
+```powershell
+Import-Module HermesConsoleUI
+Write-ConsoleTitle -Title 'Backup'
+$name = Read-ConsoleInput -Prompt 'Backup name' -Pattern '^\w+$'
+Write-ConsoleStatus -Message "Saved $name" -Type Success
+```
 
 ## Quick start
 
@@ -242,6 +252,18 @@ Pushing a `v*` tag publishes the version to the PowerShell Gallery.
 
 See [CONTRIBUTING](.github/CONTRIBUTING.md), [Architecture](docs/Architecture.md) and the
 [CHANGELOG](CHANGELOG.md).
+
+## Comparison with other modules
+
+Checked on 2026-12-05. These are the modules to study before claiming anything in comparison. Their download
+figures were not verified for this table: read them on each module's page in the
+[Gallery](https://www.powershellgallery.com/packages/HermesConsoleUI) and write them with the date.
+
+| Module | To study | What HermesConsoleUI offers, to be checked against it |
+|---|---|---|
+| PwshSpectreConsole | Spectre.Console wrapper | No dependencies outside this module; menus, step-by-step tasks, output capture |
+| PSWriteColor | Colored output helpers | Colors by meaning (theme roles and styles); same output through `Write-Host` redirection |
+| Terminal-Icons | File listing icons | Not a comparable feature; included because it is in the Gallery |
 
 ## License
 

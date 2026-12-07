@@ -1,5 +1,5 @@
 ﻿# An interactive menu with actions, confirmation and selection.
-# Run from the repository: .\examples\05-InteractiveMenu.ps1  (choose 0 to exit)
+# Run from the repository: .\examples\03-InteractiveMenu.ps1  (choose 0 to exit)
 
 Import-Module (Join-Path $PSScriptRoot '..\HermesConsoleUI.psd1') -Force
 

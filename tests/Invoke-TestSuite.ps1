@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Runs the Pester tests and reports the time each test file takes.
 
@@ -57,6 +57,14 @@ if (-not (Get-Module -Name Pester | Where-Object { $_.Version.Major -eq 5 })) {
     }
 }
 
+# Start-up cost of the tools (Pester and PSScriptAnalyzer load their rules on first use). It is paid here, before the
+# tests are timed, and reported on its own: it does not count against the ten-second limit of a single test.
+$startup = [Diagnostics.Stopwatch]::StartNew()
+Import-Module PSScriptAnalyzer -MinimumVersion 1.25.0 -ErrorAction Stop
+$null = Invoke-ScriptAnalyzer -ScriptDefinition '$null' -IncludeDefaultRules
+$startup.Stop()
+"arranque: {0:N1} s (Pester y PSScriptAnalyzer, fuera del límite por test)" -f $startup.Elapsed.TotalSeconds | Out-Host
+
 $config = New-PesterConfiguration
 $config.Run.Path = $Path
 $config.Run.PassThru = $true
@@ -96,6 +104,14 @@ $slow = @($rows | Where-Object { $_.Seconds -gt $SlowSeconds })
 "Tests: $($result.PassedCount) passed, $($result.FailedCount) failed, $($result.SkippedCount) skipped; " +
 "$($rows.Count) files, $($slow.Count) slower than $SlowSeconds s" | Out-Host
 
+# The ten slowest tests, and a failure when one test alone takes more than 10 seconds.
+$tests = @($result.Tests | Sort-Object { $_.Duration.TotalSeconds } -Descending)
+"Slowest tests:" | Out-Host
+$tests | Select-Object -First 10 | ForEach-Object {
+    '{0,8:N2} s  {1}' -f $_.Duration.TotalSeconds, $_.ExpandedPath
+} | Out-Host
+$tooSlow = @($tests | Where-Object { $_.Duration.TotalSeconds -gt 10 })
+
 if ($env:GITHUB_STEP_SUMMARY) {
     $lines = @('### Test time per file', '', '| File | Tests | Failed | Skipped | Seconds | Slow |', '|---|---:|---:|---:|---:|:---:|')
     foreach ($row in $rows) {
@@ -107,4 +123,7 @@ if ($env:GITHUB_STEP_SUMMARY) {
 
 if ($result.FailedCount -gt 0) {
     throw "$($result.FailedCount) test(s) failed."
+}
+if ($tooSlow.Count -gt 0) {
+    throw "$($tooSlow.Count) test(s) take more than 10 seconds: $($tooSlow.ExpandedPath -join '; ')"
 }

@@ -1,8 +1,8 @@
 ---
-name: Feature Request
-about: Suggest a new feature or enhancement
-title: '[FEATURE] '
-labels: enhancement
+name: Improvement
+about: Suggest an improvement
+title: '[IMPROVEMENT] '
+labels: improvement
 assignees: ''
 ---
 
