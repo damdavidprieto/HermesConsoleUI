@@ -50,8 +50,11 @@ Describe 'Tamaños del código (no bloqueante)' {
 
         $sup = @($hallazgos | Where-Object Superado)
         $avi = @($hallazgos | Where-Object { -not $_.Superado })
+        # Only PowerShell 7.1 or later prints the warnings: the 7.0 job repeats the whole suite, so each one shows once.
+        if ($PSVersionTable.PSVersion -ge [version]'7.1') {
         foreach ($h in $sup) {
             Write-Host ('::warning file={0},line={1}::{2} {3}: {4} líneas (tope {5})' -f $h.Archivo, $h.Linea, $h.Tipo, $h.Elemento, $h.Medida, $h.Tope)
+        }
         }
 
         function Frase([int]$n, [string]$uno, [string]$varios) { if ($n -eq 1) { "$n $uno" } else { "$n $varios" } }
